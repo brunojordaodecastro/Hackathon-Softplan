@@ -5,7 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:8000',
+      // 127.0.0.1 em vez de localhost: no Windows o Node pode resolver localhost
+      // para ::1 (IPv6), e o uvicorn escuta só em IPv4.
+      '/api': 'http://127.0.0.1:8000',
     },
   },
 })
