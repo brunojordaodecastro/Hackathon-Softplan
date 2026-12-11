@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listModels, listarImoveis, statusAssistente } from './api'
+import { formatarDataHora } from './format'
 import AssistenteRevisao from './sinter/AssistenteRevisao'
 import ImportacaoPanel from './sinter/ImportacaoPanel'
 import ListaImoveis from './sinter/ListaImoveis'
@@ -9,7 +10,7 @@ import './SinterView.css'
 const CHAVE_IMPORTACAO = 'sinter-importacao'
 const INTERVALO_STATUS_MS = 30000
 
-export default function SinterView({ ativo }) {
+export default function SinterView({ ativo, onInfo }) {
   const [importacaoId, setImportacaoId] = useState(() => localStorage.getItem(CHAVE_IMPORTACAO))
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState('')
@@ -56,6 +57,17 @@ export default function SinterView({ ativo }) {
     const id = setInterval(verificar, INTERVALO_STATUS_MS)
     return () => clearInterval(id)
   }, [ativo, verificar])
+
+  // Linha do cabeçalho escuro: regras usadas, dados e data da importação.
+  const imp = dados?.importacao
+  useEffect(() => {
+    onInfo?.(
+      imp
+        ? `Regras: ${imp.regras} · Dados: ${imp.municipio || 'cadastro municipal'} (${imp.arquivo_cadastro}) · ` +
+            `importado em ${formatarDataHora(imp.criada_em)}`
+        : '',
+    )
+  }, [imp, onInfo])
 
   const imoveis = useMemo(() => dados?.imoveis ?? [], [dados])
   const porId = useMemo(() => new Map(imoveis.map((i) => [i.identificador, i])), [imoveis])

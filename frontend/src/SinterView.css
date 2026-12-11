@@ -1,8 +1,8 @@
 /* ---------- Pré-validador Sinter (aba Mapa) ---------- */
 .sinter {
-  --erro: #dc2626;
-  --alerta: #d97706;
-  --ok: #16a34a;
+  --erro: var(--erro-texto);
+  --alerta: var(--alerta-texto);
+  --ok: var(--ok-texto);
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr) 380px;
   gap: var(--gap);
@@ -31,9 +31,10 @@
 .sinter .contador {
   font-size: 13px;
   padding: 2px 10px;
-  border-radius: 99px;
-  background: var(--accent-bg);
-  color: var(--accent);
+  border-radius: 9999px;
+  font-weight: 600;
+  background: var(--sp-lavanda);
+  color: var(--sp-texto-forte);
 }
 .sinter-erro {
   grid-column: 1 / -1;
@@ -68,22 +69,50 @@
 .status-icone.ok {
   color: var(--ok);
 }
-.tag {
-  display: inline-block;
-  font-size: 11.5px;
-  padding: 2px 8px;
-  border-radius: 99px;
-  color: #fff;
-  background: #94a3b8;
+/* As tags (.tag, .tag.ok, .tag.alerta, .tag.erro) vêm do App.css, no padrão do guia. */
+
+/* ---------- Painel de números ---------- */
+.sinter-numeros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
 }
-.tag.erro {
-  background: var(--erro);
+.sinter-numero {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px;
+  border-radius: var(--sp-raio-card-m);
+  background: var(--sp-fundo);
 }
-.tag.alerta {
-  background: var(--alerta);
+.sinter-numero strong {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--sp-escuro);
 }
-.tag.ok {
-  background: var(--ok);
+.sinter-numero span {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--sp-texto);
+}
+.sinter-numero.ok {
+  background: var(--ok-fundo);
+}
+.sinter-numero.ok strong {
+  color: var(--ok-texto);
+}
+.sinter-numero.alerta {
+  background: var(--alerta-fundo);
+}
+.sinter-numero.alerta strong {
+  color: var(--alerta-texto);
+}
+.sinter-numero.erro {
+  background: var(--erro-fundo);
+}
+.sinter-numero.erro strong {
+  color: var(--erro-texto);
 }
 
 /* ---------- Importação ---------- */
@@ -102,10 +131,10 @@
   align-items: center;
   gap: 2px;
   padding: 10px 12px;
-  border: 2px dashed var(--accent-border);
-  border-radius: var(--radius-sm);
-  background: var(--accent-bg);
-  color: var(--accent);
+  border: 2px dashed var(--sp-cinza);
+  border-radius: var(--sp-raio-card-p);
+  background: var(--sp-fundo);
+  color: var(--sp-primaria);
   font: inherit;
   transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
@@ -139,10 +168,10 @@
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text-h);
+  border: 0;
+  border-radius: var(--sp-raio-btn);
+  background: var(--sp-fundo);
+  color: var(--sp-escuro);
   font-size: 13px;
   line-height: 1.3;
 }
@@ -197,7 +226,7 @@
 .progresso {
   height: 4px;
   overflow: hidden;
-  border-radius: 99px;
+  border-radius: 9999px;
   background: var(--social-bg);
 }
 .progresso span {
@@ -265,7 +294,7 @@
   width: 100%;
   padding: 9px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sp-raio-btn);
   background: transparent;
   text-align: left;
   font: inherit;
@@ -276,7 +305,7 @@
 }
 .sinter-lista li button.ativo {
   background: var(--accent-bg);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--sp-primaria);
 }
 .item-texto {
   display: flex;
@@ -312,9 +341,8 @@
   position: relative;
   flex: 1;
   min-height: 320px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--sp-raio-card-p);
   overflow: hidden;
-  border: 1px solid var(--border);
 }
 .sinter-leaflet {
   width: 100%;
@@ -334,9 +362,8 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  border-radius: var(--sp-raio-btn);
+  background: var(--sp-branco);
 }
 .mapa-controles button {
   display: grid;
@@ -345,17 +372,17 @@
   height: 34px;
   padding: 0;
   border: 0;
-  background: #fff;
-  color: #181a29;
+  background: var(--sp-branco);
+  color: var(--sp-escuro);
 }
 .mapa-controles button:hover:not(:disabled) {
-  background: #f1f1f8;
+  background: var(--sp-fundo);
 }
 .mapa-controles button:disabled {
-  color: #b8bacb;
+  color: var(--sp-cinza);
 }
 .mapa-controles-grupo button + button {
-  border-top: 1px solid #e5e4e7;
+  border-top: 1px solid var(--sp-lavanda);
 }
 .mapa-vazio,
 .mapa-aviso {
@@ -365,11 +392,10 @@
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 14px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.95);
-  color: #181a29;
+  border-radius: var(--sp-raio-card-p);
+  background: var(--sp-branco);
+  color: var(--sp-escuro);
   font-size: 13px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .mapa-vazio {
   top: 50%;
@@ -380,44 +406,43 @@
   align-items: center;
   gap: 8px;
   max-width: 80%;
-  color: #92400e;
-  border: 1px solid #f59e0b;
+  color: var(--alerta-texto);
+  background: var(--alerta-fundo);
 }
 .leaflet-tooltip.tooltip-lote {
   display: flex;
   flex-direction: column;
   padding: 6px 10px;
-  border: 1px solid #d7d8e0;
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-  color: #181a29;
+  border: 1px solid var(--sp-lavanda);
+  border-radius: var(--sp-raio-btn);
+  box-shadow: none;
+  color: var(--sp-escuro);
   font: 400 13px/18px var(--sans);
 }
 .tooltip-lote strong {
   font-weight: 600;
 }
 .tooltip-extra {
-  color: #5c5f75;
+  color: var(--sp-texto);
   font-size: 12px;
 }
 .marcador-lote {
   display: grid;
   place-items: center;
-  border: 2px solid #fff;
+  border: 2px solid var(--sp-branco);
   border-radius: 50%;
-  color: #fff;
+  color: var(--sp-branco);
   font: 700 13px/1 var(--sans);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
 .marcador-lote.pendente {
-  background: var(--erro, #dc2626);
+  background: var(--erro-texto);
 }
 .marcador-lote.alerta {
-  background: var(--alerta, #d97706);
+  background: #d9730d;
 }
 .marcador-lote.selecionado {
-  outline: 3px solid #181a29;
+  outline: 3px solid var(--sp-escuro);
 }
 .leaflet-control-attribution {
   font: 400 11px/16px var(--sans);
@@ -484,7 +509,7 @@
   height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #94a3b8;
+  background: var(--sp-cinza);
 }
 .status-ollama.on .ponto {
   background: var(--accent);
@@ -515,8 +540,8 @@
   display: flex;
   gap: 12px;
   padding: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-bg);
+  border-radius: var(--sp-raio-card-m);
+  background: var(--sp-lavanda);
 }
 .cartao-icone {
   color: var(--accent);
@@ -554,8 +579,8 @@
 }
 .chip {
   padding: 3px 9px;
-  border: 1px solid var(--accent-border);
-  border-radius: 99px;
+  border: 1px solid var(--sp-primaria);
+  border-radius: 9999px;
   background: var(--bg);
   color: var(--text-h);
   font: inherit;
@@ -565,7 +590,7 @@
 .chip.ativo {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--sp-branco);
 }
 
 .diagnostico {
@@ -573,10 +598,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-left: 4px solid #94a3b8;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  border: 0;
+  border-left: 4px solid var(--sp-cinza);
+  border-radius: 0 15px 0 0;
+  background: var(--sp-fundo);
 }
 .diagnostico.erro {
   border-left-color: var(--erro);
@@ -590,8 +615,8 @@
   gap: 2px;
   margin: 0 0 0 38px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--sp-branco);
+  border-radius: var(--sp-raio-btn);
   font-size: 13px;
 }
 .detalhe-campo div {
@@ -644,7 +669,7 @@
 .correcao input:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: var(--ring);
+  
 }
 .correcao .btn {
   justify-content: center;
@@ -668,9 +693,9 @@
   flex-shrink: 0;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--accent-bg);
-  color: var(--accent);
+  border-radius: 50%;
+  background: var(--sp-lavanda);
+  color: var(--sp-primaria);
 }
 .balao {
   display: flex;
@@ -678,21 +703,22 @@
   gap: 4px;
   max-width: 100%;
   padding: 9px 12px;
-  border-radius: 12px;
-  background: var(--social-bg);
-  color: var(--text-h);
+  border-radius: 0 15px 15px 15px;
+  background: var(--sp-branco);
+  color: var(--sp-escuro);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 20px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .msg.usuario .balao {
   max-width: 88%;
   background: var(--accent);
-  color: #fff;
+  color: var(--sp-branco);
 }
 .msg.aviso .balao {
-  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
 }
 .balao-titulo {
   font-size: 12px;
@@ -768,8 +794,8 @@
 }
 .sinter-historico li {
   padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--social-bg);
+  border-radius: var(--sp-raio-card-p);
+  background: var(--sp-fundo);
 }
 .sinter-historico small {
   display: block;
@@ -780,9 +806,9 @@
   place-items: center;
   width: 40px;
   border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
+  border-radius: var(--sp-raio-btn);
+  background: var(--sp-primaria);
+  color: var(--sp-branco);
 }
 .btn-icone:disabled {
   opacity: 0.45;

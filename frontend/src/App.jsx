@@ -5,13 +5,16 @@ import SinterView from './SinterView'
 import './App.css'
 
 const ABAS = [
-  { id: 'documents', icone: '📄', rotulo: 'Documentos' },
-  { id: 'chat', icone: '💬', rotulo: 'Chatbot' },
-  { id: 'map', icone: '🗺️', rotulo: 'Mapa' },
+  { id: 'documents', rotulo: 'Documentos' },
+  { id: 'chat', rotulo: 'Chatbot' },
+  { id: 'map', rotulo: 'Mapa' },
 ]
 
 export default function App() {
   const [tab, setTab] = useState('documents')
+  const [infoSinter, setInfoSinter] = useState('')
+  const subtitulo =
+    tab === 'map' && infoSinter ? infoSinter : 'Documentos, chat e pré-validação Sinter'
 
   return (
     <div className="shell">
@@ -20,7 +23,7 @@ export default function App() {
           <div className="brand-mark">◆</div>
           <div className="brand-text">
             <h1>Base de Conhecimento</h1>
-            <p>Documentos, chat e pré-validação Sinter</p>
+            <p>{subtitulo}</p>
           </div>
         </div>
 
@@ -31,7 +34,7 @@ export default function App() {
               className={tab === aba.id ? 'active' : ''}
               onClick={() => setTab(aba.id)}
             >
-              <span className="nav-icon">{aba.icone}</span> {aba.rotulo}
+              {aba.rotulo}
             </button>
           ))}
         </nav>
@@ -46,7 +49,7 @@ export default function App() {
           <Chat />
         </div>
         <div hidden={tab !== 'map'}>
-          <SinterView ativo={tab === 'map'} />
+          <SinterView ativo={tab === 'map'} onInfo={setInfoSinter} />
         </div>
       </main>
     </div>

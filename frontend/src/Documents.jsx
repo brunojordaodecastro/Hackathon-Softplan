@@ -119,7 +119,6 @@ export default function Documents() {
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
       >
-        <div className="up-icon">⬆️</div>
         <p>{full ? 'Limite de documentos atingido' : 'Arraste arquivos aqui'}</p>
         <p className="hint">Formatos aceitos: PDF, DOCX e CSV</p>
         <button className="btn" onClick={() => inputRef.current.click()} disabled={busy || full}>

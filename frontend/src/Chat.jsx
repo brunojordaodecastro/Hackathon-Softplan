@@ -101,13 +101,11 @@ export default function Chat({
       <div className="messages">
         {messages.length === 0 && (
           <div className="empty-state">
-            <span className="big-icon">💬</span>
             Faça uma pergunta sobre os documentos.
           </div>
         )}
         {messages.map((m, i) => (
           <div key={i} className={`msg ${m.role}`}>
-            <div className="avatar">{m.role === 'user' ? '🙂' : '🤖'}</div>
             <div>
               <div className="bubble">{m.text}</div>
               {m.role === 'assistant' && (
@@ -138,7 +136,6 @@ export default function Chat({
         ))}
         {loading && (
           <div className="msg assistant">
-            <div className="avatar">🤖</div>
             <div className="bubble typing">
               <span />
               <span />

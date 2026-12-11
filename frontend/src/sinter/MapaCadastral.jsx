@@ -23,7 +23,7 @@ const ZOOM_MAX_PONTO = 16
 const ESTILO_LOTE = {
   passou: { color: '#5C5CFF', weight: 1, opacity: 0.8, fillColor: '#5C5CFF', fillOpacity: 0.18 },
   pendente: { color: '#9B1C1C', weight: 1.5, opacity: 1, fillColor: '#E5484D', fillOpacity: 0.55 },
-  alerta: { color: '#B45309', weight: 1.5, opacity: 1, fillColor: '#F59E0B', fillOpacity: 0.45 },
+  alerta: { color: '#8A4B00', weight: 1.5, opacity: 1, fillColor: '#F28C28', fillOpacity: 0.5 },
   sem_cadastro: {
     color: '#9FA3B9',
     weight: 1,
@@ -67,6 +67,29 @@ function TextoTooltip({ unidades, selecionado, geolot }) {
       <span>{principal.resumo}</span>
       {unidades.length > 1 && <span className="tooltip-extra">{unidades.length} inscrições neste lote</span>}
     </>
+  )
+}
+
+// Painel de números do guia visual: prontos (passaram), em revisão (só alerta de
+// mapa) e impedem o CIB (alguma pendência de severidade erro).
+function Numeros({ c }) {
+  if (!c?.imoveis) return null
+  const pct = Math.round((c.status_passou / c.imoveis) * 100)
+  return (
+    <div className="sinter-numeros">
+      <div className="sinter-numero ok">
+        <strong>{pct}%</strong>
+        <span>prontos ({plural(c.status_passou, 'imóvel', 'imóveis')})</span>
+      </div>
+      <div className="sinter-numero alerta">
+        <strong>{c.status_alerta}</strong>
+        <span>em revisão de mapa</span>
+      </div>
+      <div className="sinter-numero erro">
+        <strong>{c.status_pendente}</strong>
+        <span>impedem o CIB</span>
+      </div>
+    </div>
   )
 }
 
@@ -159,6 +182,7 @@ export default function MapaCadastral({ dados, porLote, selecionado, foco, ativo
         <h2 id="titulo-mapa">Mapa cadastral</h2>
         {dados && <span className="contador">{plural(formas.length, 'lote', 'lotes')}</span>}
       </header>
+      <Numeros c={dados?.contadores} />
       <div className="sinter-canvas">
         <MapContainer
           ref={setMap}
@@ -273,9 +297,9 @@ export default function MapaCadastral({ dados, porLote, selecionado, foco, ativo
         </span>
         <span className="sinter-legenda">
           {[
-            ['pendente', 'Pendência'],
-            ['alerta', 'Alerta'],
-            ['passou', 'Passou'],
+            ['passou', 'Pronto'],
+            ['alerta', 'Revisão de mapa'],
+            ['pendente', 'Impede o CIB'],
           ].map(([s, r]) => (
             <span key={s}>
               <i style={{ background: ESTILO_LOTE[s].fillColor }} /> {r}
