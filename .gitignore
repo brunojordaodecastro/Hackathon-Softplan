@@ -1,0 +1,8 @@
+.env
+.venv/
+dependencias/llama.cpp/
+dependencias/neo4j/
+dependencias/models/
+
+__pycache__/
+.pytest_cache/

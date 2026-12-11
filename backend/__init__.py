@@ -1,0 +1,1 @@
+"""Backend da aplicacao RAG."""

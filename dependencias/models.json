@@ -1,0 +1,10 @@
+{
+  "models": [
+    {
+      "nome": "Qwen3-Embedding-8B-Q4_K_M",
+      "repo": "Qwen/Qwen3-Embedding-8B-GGUF",
+      "arquivo": "Qwen3-Embedding-8B-Q4_K_M.gguf",
+      "obs": "Embedding de 4096 dimensoes (EMBEDDING_DIM=4096), servido na porta 8084"
+    }
+  ]
+}

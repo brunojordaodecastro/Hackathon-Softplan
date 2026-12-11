@@ -1,0 +1,9 @@
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+crewai==1.15.51
+pandas==3.1.2
+numpy==2.5.5
+pydantic==2.12.5
+python-dotenv
+neo4j==6.4.1
+httpx==0.28.1
