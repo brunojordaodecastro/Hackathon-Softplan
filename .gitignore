@@ -6,3 +6,11 @@ dependencias/models/
 
 __pycache__/
 .pytest_cache/
+
+# pré-validador Sinter: documentos oficiais baixados e trechos gerados (~15 MB, regeneráveis)
+backend/sinter/rag/docs/
+backend/sinter/rag/rag_chunks.jsonl
+backend/sinter/rag/relatorio.txt
+# saída do validador
+prontos_para_envio.ndjson
+

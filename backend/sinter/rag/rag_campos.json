@@ -1,0 +1,92 @@
+[
+ {
+  "campo": "inscricaoImobiliaria",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Texto de até 45 caracteres, obrigatório. É o código do imóvel na base cadastral do município. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "tipoImovel",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Inteiro, obrigatório, domínio 9.1: 1 = Territorial (sem edificação); 2 = Predial (com edificação); 3 = Bem imóvel de características especiais. Define quais outros campos são exigidos. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "tpArquitetonico",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Inteiro, domínio 9.2: 01 Casa; 02 Apartamento; 03 Vaga de garagem; 04 Laje; 05 Sala; 06 Conjunto de salas; 07 Loja; 08 Sobreloja; 09 Estacionamento; 10 Barraco; 11 Galpão. Condicional: não informar se tipoImovel = 1; obrigatório se tipoImovel = 2; opcional se tipoImovel = 3. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "destinacaoImovel",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Inteiro, opcional, domínio 9.4: 01 Residencial; 02 Comercial; 03 Prestação de serviço; 04 Industrial; 05 Educacional; 06 Lazer; 07 Desportos; 08 Religioso; 09 Institucional; 10 Transporte; 11 Comunicação; 12 Saúde; 13 Hotelaria; 14 Uso misto; 15 Urbano com destinação rural; 16 Bem de uso comum do povo; 17 Saneamento. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "areaTerreno",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Numérico em m², até 12 inteiros e 4 decimais, obrigatório. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "areaConstruida",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Numérico em m², até 12 inteiros e 4 decimais. Condicional: não informar se tipoImovel = 1; obrigatório se tipoImovel = 2; opcional se tipoImovel = 3. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "anoConstrutivo",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Inteiro de 4 dígitos. Obrigatório se tipoImovel = 2; se informado para tipoImovel = 1, gera falha."
+ },
+ {
+  "campo": "bice",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Inteiro, domínio 9.3 (bens imóveis de características especiais): 01 usinas; 02 parques eólicos e plantas solares; 03 petróleo e gás; 04 portos, aeroportos e terminais; 05 dutos; 06 aquíferos e jazidas; 07 rodovias, túneis, pontes e viadutos; 08 praças e logradouros; 09 museus e monumentos; 10 terras indígenas e devolutas; 11 lagos, rios e reservatórios; 12 parques, florestas e unidades de conservação. Obrigatório se tipoImovel = 3. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "temBairro",
+  "bloco": "DadosGeraisImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Booleano, obrigatório. Indica se o município tem divisão em bairros. Se true, o campo bairro passa a ser obrigatório. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "tipoLogradouro",
+  "bloco": "EnderecoImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Inteiro, obrigatório, domínio 9.6 (tabela de tipos de logradouro do manual, ainda não transcrita aqui). Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "nomeLogradouro",
+  "bloco": "EnderecoImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Texto de até 300 caracteres, obrigatório, com o nome oficial do logradouro. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "bairro",
+  "bloco": "EnderecoImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Texto de até 30 caracteres. Obrigatório quando temBairro = true. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "cep",
+  "bloco": "EnderecoImovel",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "Texto com 8 dígitos, obrigatório. Campo considerado para atribuição de CIB."
+ },
+ {
+  "campo": "_atribuicao_cib",
+  "bloco": "seção 4",
+  "fonte": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+  "texto": "A unidade imobiliária só recebe CIB quando todos os campos considerados para atribuição (inscricaoImobiliaria, tipoImovel, tpArquitetonico, destinacaoImovel, areaTerreno, areaConstruida, bice, tipoLogradouro, nomeLogradouro, temBairro, bairro, cep) estão informados e válidos. Se algum não puder ser aceito, a inclusão ou alteração é impedida, com código de erro e texto complementar."
+ },
+ {
+  "campo": "areaTerreno_geo",
+  "bloco": "regra do produto",
+  "fonte": "Regra do pré-validador (não está no manual)",
+  "texto": "Compara a área do terreno no cadastro com a área do polígono do lote na camada de lotes do município. Divergência acima de 20% indica cadastro ou desenho do lote desatualizado. Não impede o CIB pelo manual, mas sugere revisão antes do envio."
+ }
+]

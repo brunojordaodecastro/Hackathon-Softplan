@@ -1,0 +1,7 @@
+Importe imoveis.csv e associe lotes.geojson para testar cadastro e mapa.
+Se o piloto lê NDJSON, use inclusoes.ndjson no lugar do CSV para os cinco erros cadastrais.
+Há 40 imóveis, 34 controles e seis casos modificados. Cada caso tem uma falha inserida.
+Cinco casos testam campos da inclusão do Sinter e um testa a ausência de lote no mapa local.
+Os identificadores no gabarito são rótulos de teste. Compare o campo e a regra detectados.
+Abra gabarito.csv depois do teste. Ele identifica os valores originais e a correção esperada.
+Fonte: recorte municipal de São Bento do Sul de 11/12/2026, adaptado com falhas artificiais para teste local.

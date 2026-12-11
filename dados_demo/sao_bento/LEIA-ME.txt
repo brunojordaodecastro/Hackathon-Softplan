@@ -1,0 +1,16 @@
+BASE DE TESTE | São Bento do Sul (SC) | Consulta de 11/12/2026
+
+Importe imoveis.csv (UTF-8, separado por vírgulas). Abra lotes.geojson para visualizar os polígonos, ligados pela coluna geolot. inclusoes.ndjson contém os mesmos registros no modelo de inclusão por arquivo do Sinter, um por linha. Use a representação aceita pelo seu piloto.
+
+Amostra de 40 inscrições municipais ativas. Seleção intencional de terrenos com ambas as áreas construídas municipais zeradas e de unidades classificadas explicitamente como casa e residencial. Apenas casos com endereço de localização e geometria correspondente. Os registros de endereço, tipo e uso foram cruzados por codigo_cadastro e geolot. Campos municipais homônimos e números de inscrição devem ser importados como texto quando forem identificadores.
+
+Origem municipal: https://geo.saobentodosul.sc.gov.br/server/rest/services/integracao/Cadastro_Imobiliario/MapServer
+Camada 14: inscrição, tipo municipal, área do terreno e área construída da unidade. Camada 11: logradouro, bairro e CEP do imóvel (tipo_endereco=1). Camada 6: tipo da unidade. Camada 8: utilização. Camada 0: polígonos consultados em WGS84 (EPSG:4326). Dados de titulares e correspondência excluídos.
+
+Conversão para o piloto: Terreno com áreas construídas zeradas → territorial (1). Unidade com área construída positiva, tipo casa e utilização residencial → predial (2), tipo arquitetônico Casa (1) e destinação Residencial (1). Tipo de via extraído do prefixo cadastrado e convertido pela tabela oficial. A área construída usa a metragem da unidade. As áreas são cadastrais, em m². Bairro preenchido → temBairro=true. O geolot é uma chave local para o mapa.
+
+Conferência local dos campos obrigatórios e condicionais aplicáveis à inclusão desses dois perfis. Campos opcionais omitidos. Recorte para piloto local, sem transmissão, homologação ou emissão de CIB. A data é da extração, não da última vistoria de cada imóvel.
+
+Modelo da Receita: https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html
+Domínios: https://docs.receitafederal.gov.br/sinter/literal/api/dominios/tipo-logradouro.html
+Exemplos por operação: https://docs.receitafederal.gov.br/sinter/literal/guide/ui/exemplos-requisicao.html

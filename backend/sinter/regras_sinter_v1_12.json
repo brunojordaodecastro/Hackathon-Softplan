@@ -1,0 +1,358 @@
+{
+ "manual": "Manual Operacional Sinter - API de Unidades Imobiliárias v1.12 (11/12/2025)",
+ "dominios": {
+  "tipoImovel": {
+   "1": "Territorial (sem edificação)",
+   "2": "Predial (com edificação)",
+   "3": "Bem imóvel de características especiais"
+  },
+  "tpArquitetonico": {
+   "1": "Casa",
+   "2": "Apartamento",
+   "3": "Vaga de garagem",
+   "4": "Laje",
+   "5": "Sala",
+   "6": "Conjunto de salas",
+   "7": "Loja",
+   "8": "Sobreloja",
+   "9": "Estacionamento",
+   "10": "Barraco",
+   "11": "Galpão"
+  },
+  "destinacaoImovel": {
+   "1": "Residencial",
+   "2": "Comercial",
+   "3": "Prestação de serviço",
+   "4": "Industrial",
+   "5": "Educacional",
+   "6": "Lazer",
+   "7": "Desportos",
+   "8": "Religioso",
+   "9": "Institucional",
+   "10": "Transporte",
+   "11": "Comunicação",
+   "12": "Saúde",
+   "13": "Hotelaria",
+   "14": "Uso misto",
+   "15": "Urbano com destinação rural",
+   "16": "Bem de uso comum do povo",
+   "17": "Saneamento"
+  },
+  "padraoConstrutivo": {
+   "1": "Popular",
+   "2": "Baixo",
+   "3": "Normal",
+   "4": "Alto",
+   "5": "Luxo"
+  },
+  "bice": {
+   "1": "Usinas",
+   "2": "Parques eólicos e plantas solares",
+   "3": "Petróleo e gás",
+   "4": "Portos, aeroportos e terminais",
+   "5": "Dutos",
+   "6": "Aquíferos e jazidas",
+   "7": "Rodovias, túneis, pontes e viadutos",
+   "8": "Praças e logradouros",
+   "9": "Museus e monumentos",
+   "10": "Terras indígenas e devolutas",
+   "11": "Lagos, rios e reservatórios",
+   "12": "Parques, florestas e UCs"
+  }
+ },
+ "pendente_no_manual": "Domínio 9.6 validado por faixa (1–311); descrições completas na doc web.",
+ "regras": [
+  {
+   "id": "R01",
+   "campo": "inscricaoImobiliaria",
+   "tipo": "obrigatorio_texto",
+   "max": 45,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0001",
+   "explicacao": {
+    "para_servidor": "Inscrição imobiliária vazia ou com mais de 45 caracteres (falha 0001/0003).",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro imobiliário"
+   }
+  },
+  {
+   "id": "R02",
+   "campo": "tipoImovel",
+   "tipo": "dominio",
+   "dominio": "tipoImovel",
+   "obrigatorio": true,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0001/0004",
+   "explicacao": {
+    "para_servidor": "tipoImovel ausente ou fora do domínio (1 territorial, 2 predial, 3 especial). Conferir o de-para do tipo municipal.",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro imobiliário"
+   }
+  },
+  {
+   "id": "R03",
+   "campo": "tpArquitetonico",
+   "tipo": "condicional_tipo",
+   "tipo1": "proibido",
+   "tipo2": "obrigatorio",
+   "dominio": "tpArquitetonico",
+   "quem_corrige": "servidor_ou_cidadao",
+   "cib": true,
+   "codigo_falha_sinter": "0011/0012",
+   "explicacao": {
+    "para_servidor": "tpArquitetonico incompatível com o tipo: obrigatório e da tabela para predial, vazio para territorial (falhas 0011/0012).",
+    "para_cidadao": "Informe se o imóvel tem construção e de que tipo (casa, apartamento, sala...).",
+    "documento_sugerido": "Habite-se ou planta aprovada"
+   }
+  },
+  {
+   "id": "R04",
+   "campo": "areaConstruida",
+   "tipo": "condicional_tipo",
+   "tipo1": "proibido",
+   "tipo2": "obrigatorio",
+   "quem_corrige": "servidor_ou_cidadao",
+   "cib": true,
+   "codigo_falha_sinter": "0011/0012",
+   "numerico": true,
+   "explicacao": {
+    "para_servidor": "areaConstruida incompatível com o tipo: número > 0 para predial, vazio para territorial (falhas 0011/0012).",
+    "para_cidadao": "Informe a área construída do imóvel, conforme documento.",
+    "documento_sugerido": "Habite-se, planta aprovada ou matrícula com averbação da construção"
+   }
+  },
+  {
+   "id": "R05",
+   "campo": "anoConstrutivo",
+   "tipo": "condicional_tipo",
+   "tipo1": "proibido",
+   "tipo2": "opcional",
+   "quem_corrige": "cidadao",
+   "cib": false,
+   "obs": "Doc web atual (modelo-dados-payload): só gera falha quando tipoImovel = 1 e anoConstrutivo vem preenchido. O PDF v1.12 dizia 'obrigatório para tipo 2'.",
+   "explicacao": {
+    "para_servidor": "anoConstrutivo preenchido em imóvel territorial (só gera falha no tipo 1).",
+    "para_cidadao": "",
+    "documento_sugerido": "Habite-se"
+   }
+  },
+  {
+   "id": "R06",
+   "campo": "destinacaoImovel",
+   "tipo": "dominio",
+   "dominio": "destinacaoImovel",
+   "obrigatorio": false,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0004",
+   "explicacao": {
+    "para_servidor": "destinacaoImovel fora da tabela de 17 destinações (falha 0004).",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro imobiliário"
+   }
+  },
+  {
+   "id": "R07",
+   "campo": "areaTerreno",
+   "tipo": "numero_positivo",
+   "obrigatorio": true,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0001/0005",
+   "explicacao": {
+    "para_servidor": "areaTerreno ausente, zero, negativa ou não numérica (falhas 0001/0005).",
+    "para_cidadao": "Informe a área do terreno conforme a matrícula.",
+    "documento_sugerido": "Matrícula do imóvel"
+   }
+  },
+  {
+   "id": "R08",
+   "campo": "bice",
+   "tipo": "obrigatorio_se_tipo3",
+   "dominio": "bice",
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0013",
+   "explicacao": {
+    "para_servidor": "Bem de características especiais (tipo 3) exige BICE válido (falha 0013).",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro imobiliário"
+   }
+  },
+  {
+   "id": "R09",
+   "campo": "nomeLogradouro",
+   "tipo": "obrigatorio_texto",
+   "max": 300,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0001",
+   "explicacao": {
+    "para_servidor": "nomeLogradouro vazio ou acima de 300 caracteres (falha 0001/0003).",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro de logradouros do município"
+   }
+  },
+  {
+   "id": "R10",
+   "campo": "bairro",
+   "tipo": "obrigatorio_se_temBairro",
+   "max": 30,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0014",
+   "explicacao": {
+    "para_servidor": "temBairro=true exige bairro com até 30 caracteres (falha 0014).",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro de logradouros do município"
+   }
+  },
+  {
+   "id": "R12",
+   "campo": "tipoLogradouro",
+   "tipo": "faixa_inteiro",
+   "min": 1,
+   "max": 311,
+   "obrigatorio": true,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0001/0004",
+   "obs": "Domínio Tipo de Logradouro (doc web): 311 códigos, 01 a 311. Ex.: 26 Avenida, 117 Estrada, 247 Rodovia, 250 Rua.",
+   "explicacao": {
+    "para_servidor": "tipoLogradouro precisa ser código de 1 a 311 da tabela do Sinter (falha 0004).",
+    "para_cidadao": "",
+    "documento_sugerido": "Tabela de tipos de logradouro (doc Sinter)"
+   }
+  },
+  {
+   "id": "R11",
+   "campo": "cep",
+   "tipo": "regex",
+   "padrao": "^[0-9]{8}$",
+   "obrigatorio": true,
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0001/0002/0003",
+   "explicacao": {
+    "para_servidor": "CEP precisa ter 8 dígitos, só números (falhas 0001/0002/0003).",
+    "para_cidadao": "Confirme o CEP do imóvel.",
+    "documento_sugerido": "Conta de luz/água ou consulta dos Correios"
+   }
+  },
+  {
+   "id": "G01",
+   "campo": "areaTerreno",
+   "tipo": "geo_area_vs_lote",
+   "tolerancia": 0.2,
+   "quem_corrige": "servidor",
+   "cib": false,
+   "obs": "Regra do produto, não do manual: compara a área do cadastro com a área do polígono do lote (mapa).",
+   "explicacao": {
+    "para_servidor": "Área do terreno no cadastro diverge mais de 20% do polígono do lote. Alerta: não bloqueia o envio.",
+    "para_cidadao": "Confirme a área do terreno conforme a matrícula.",
+    "documento_sugerido": "Matrícula do imóvel e levantamento do lote"
+   }
+  },
+  {
+   "id": "G02",
+   "campo": "DadosGeo",
+   "tipo": "alteracao_preserva_vinculo",
+   "quem_corrige": "servidor",
+   "cib": false,
+   "obs": "Documentação web atual: DadosGeo com idLotePonto/idLotePoligono (sem caracteres especiais). Em ALTERAÇÃO, omitir DadosGeo (ou null/{}) remove os vínculos; reenviar todo ID que deve ser mantido. Implementada como alerta.",
+   "explicacao": {
+    "para_servidor": "Alteração sem DadosGeo apaga os vínculos com o lote no Sinter. Reenviar idLotePonto/idLotePoligono.",
+    "para_cidadao": "",
+    "documento_sugerido": "Camada de lotes do município"
+   }
+  },
+  {
+   "id": "G03",
+   "campo": "geometria",
+   "tipo": "geo_lote_ausente",
+   "quem_corrige": "servidor",
+   "cib": false,
+   "obs": "Regra do produto: com a camada de lotes carregada, imóvel sem polígono correspondente vira alerta e continua na lista (não impede CIB).",
+   "explicacao": {
+    "para_servidor": "Imóvel sem polígono correspondente na camada de lotes. Alerta: o imóvel segue na lista.",
+    "para_cidadao": "",
+    "documento_sugerido": "Camada de lotes do município"
+   }
+  },
+  {
+   "id": "D01",
+   "campo": "inscricaoImobiliaria",
+   "tipo": "arquivo_duplicidade",
+   "quem_corrige": "servidor",
+   "cib": true,
+   "obs": "Regra do produto: a mesma inscrição duas vezes no mesmo arquivo. Checada no laço do arquivo, não em checar().",
+   "explicacao": {
+    "para_servidor": "A mesma inscrição aparece mais de uma vez no arquivo.",
+    "para_cidadao": "",
+    "documento_sugerido": "Cadastro imobiliário"
+   }
+  },
+  {
+   "id": "R13",
+   "campo": "temBairro",
+   "tipo": "booleano",
+   "quem_corrige": "servidor",
+   "cib": true,
+   "codigo_falha_sinter": "0002",
+   "obs": "Aceita true/false; o validador converte 'S'/'N', 'sim'/'não', '1'/'0' e 1/0 de planilha.",
+   "explicacao": {
+    "para_servidor": "temBairro precisa ser true ou false (falha 0002).",
+    "para_cidadao": "",
+    "documento_sugerido": "Configuração do município"
+   }
+  },
+  {
+   "id": "P01",
+   "campo": "anoConstrutivo",
+   "tipo": "ano_plausivel",
+   "min": 1800,
+   "quem_corrige": "servidor_ou_cidadao",
+   "cib": false,
+   "obs": "Regra do produto (plausibilidade), não do manual.",
+   "explicacao": {
+    "para_servidor": "anoConstrutivo no futuro ou antes de 1800: provável erro de digitação. Alerta.",
+    "para_cidadao": "Confirme o ano em que a construção foi concluída.",
+    "documento_sugerido": "Habite-se"
+   }
+  },
+  {
+   "id": "P02",
+   "campo": "areaConstruida",
+   "tipo": "razao_construida_terreno",
+   "max_razao": 10,
+   "quem_corrige": "servidor_ou_cidadao",
+   "cib": false,
+   "obs": "Regra do produto (plausibilidade): prédio de 10+ andares num lote é possível, por isso é só alerta.",
+   "explicacao": {
+    "para_servidor": "Área construída mais de 10 vezes a área do terreno: provável erro de unidade ou digitação. Alerta.",
+    "para_cidadao": "Confirme a área construída.",
+    "documento_sugerido": "Habite-se ou planta aprovada"
+   }
+  }
+ ],
+ "codigos_falha": {
+  "0001": "campo obrigatório não preenchido",
+  "0002": "formatação inválida",
+  "0003": "tamanho inválido",
+  "0004": "código não encontrado em tabela de domínio",
+  "0005": "valor inválido",
+  "0006": "UI já cadastrada",
+  "0007": "UI não encontrada",
+  "0008": "CIB incompatível com a inscrição",
+  "0009": "situação da UI não permite alteração",
+  "0010": "preenchimento indevido",
+  "0011": "para este tipoImovel, tpArquitetonico e areaConstruida devem ser nulos",
+  "0012": "para este tipoImovel, tpArquitetonico e areaConstruida são obrigatórios e válidos",
+  "0013": "para este tipoImovel, bice é obrigatório e válido",
+  "0014": "se temBairro for true, bairro é obrigatório",
+  "0099": "erro técnico"
+ },
+ "notas_versao": "Base: PDF v1.12. A documentação web (docs.receitafederal.gov.br/sinter/literal, consultada em 11/12/2026) já difere: DadosGeo com idLotePonto/idLotePoligono e limite de 200 UIs por chamada nos serviços em lote."
+}
