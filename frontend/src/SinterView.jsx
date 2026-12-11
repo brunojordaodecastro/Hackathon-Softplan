@@ -24,7 +24,14 @@ export default function SinterView({ ativo }) {
       setErro('')
     } catch (e) {
       setDados(null)
-      setErro(`Não foi possível carregar a importação: ${e.message}`)
+      if (/não encontrada/i.test(e.message)) {
+        // A importação guardada no navegador foi apagada do banco: volta ao estado vazio.
+        localStorage.removeItem(CHAVE_IMPORTACAO)
+        setImportacaoId(null)
+        setErro('')
+      } else {
+        setErro(`Não foi possível carregar a importação: ${e.message}`)
+      }
     }
   }, [])
 
