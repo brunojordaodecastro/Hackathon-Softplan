@@ -1,41 +1,44 @@
 import { useState } from 'react'
 import Documents from './Documents'
 import Chat from './Chat'
-import MapView from './MapView'
+import SinterView from './SinterView'
 import './App.css'
+
+const ABAS = [
+  { id: 'documents', icone: '📄', rotulo: 'Documentos' },
+  { id: 'chat', icone: '💬', rotulo: 'Chatbot' },
+  { id: 'map', icone: '🗺️', rotulo: 'Mapa' },
+]
 
 export default function App() {
   const [tab, setTab] = useState('documents')
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <header className="brand">
+      <header className="topbar">
+        <div className="brand">
           <div className="brand-mark">◆</div>
           <div className="brand-text">
             <h1>Base de Conhecimento</h1>
-            <p>Documentos e chat com seus dados</p>
+            <p>Documentos, chat e pré-validação Sinter</p>
           </div>
-        </header>
+        </div>
 
         <nav className="nav">
-          <button
-            className={tab === 'documents' ? 'active' : ''}
-            onClick={() => setTab('documents')}
-          >
-            <span className="nav-icon">📄</span> Documentos
-          </button>
-          <button className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')}>
-            <span className="nav-icon">💬</span> Chatbot
-          </button>
-          <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-            <span className="nav-icon">🗺️</span> Mapa
-          </button>
+          {ABAS.map((aba) => (
+            <button
+              key={aba.id}
+              className={tab === aba.id ? 'active' : ''}
+              onClick={() => setTab(aba.id)}
+            >
+              <span className="nav-icon">{aba.icone}</span> {aba.rotulo}
+            </button>
+          ))}
         </nav>
-      </aside>
+      </header>
 
-      <main className="content">
-        {/* Chat fica montado para não perder estado ao trocar de aba */}
+      <main className={`content${tab === 'map' ? ' content-full' : ''}`}>
+        {/* As abas ficam montadas para não perder estado ao trocar */}
         <div hidden={tab !== 'documents'}>
           <Documents />
         </div>
@@ -43,7 +46,7 @@ export default function App() {
           <Chat />
         </div>
         <div hidden={tab !== 'map'}>
-          <MapView />
+          <SinterView ativo={tab === 'map'} />
         </div>
       </main>
     </div>

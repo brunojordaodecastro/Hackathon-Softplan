@@ -14,7 +14,7 @@ Na raiz do projeto, dê duplo clique ou rode no terminal:
 Instalar só algumas etapas:
 
 ```powershell
-.\dependencias\install.ps1 -Only venv,llama   # opções: venv, neo4j, llama, models
+.\dependencias\install.ps1 -Only venv,llama   # opções: uv, venv, neo4j, llama, models, frontend
 ```
 
 O instalador pode ser executado várias vezes. O que já está instalado é pulado.
@@ -31,7 +31,9 @@ O instalador pode ser executado várias vezes. O que já está instalado é pula
 
 ## O que cada etapa faz
 
-- **venv:** cria `.venv` na raiz (se não existir) e instala o `requirements.txt`. Exige Python 3 já instalado.
+- **uv:** instala o [uv](https://docs.astral.sh/uv/) via winget, se ele ainda não existir.
+- **venv:** roda `uv sync` na raiz, que cria o `.venv` e instala as dependências do `pyproject.toml` (com o grupo dev). Exige Python 3.12 já instalado.
+- **frontend:** instala o Node.js LTS via winget, se faltar, e roda `npm install` em `frontend/`.
 - **llama:** baixa o zip `llama-*-bin-win-cpu-x64.zip` da release mais recente do llama.cpp que tenha esse arquivo.
 - **neo4j:** baixa o Neo4j Community 5.26.0 e define a senha com o valor de `NEO4J_PASSWORD` do `.env`. Instala o Java 21 via winget se ele não for encontrado. A senha só é definida na primeira instalação e precisa ter pelo menos 8 caracteres.
 - **models:** baixa cada modelo de `models.json` para `models/`. O modelo atual (Qwen3-Embedding-8B Q4_K_M) tem cerca de 5 GB.

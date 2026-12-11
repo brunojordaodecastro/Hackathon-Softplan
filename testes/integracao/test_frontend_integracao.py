@@ -90,7 +90,18 @@ def vite(tmp_path_factory, driver, llama_embedding, reranker_rapido, ollama):
         pasta / "api.log",
     )
     vite_proc = iniciar(
-        [NODE, str(VITE), "--host", "127.0.0.1", "--port", str(porta_vite), "--strictPort"],
+        # --bypass-lock: o Vite 8 recusa um segundo servidor do mesmo projeto, e o
+        # desenvolvedor pode estar com o "npm run dev" aberto enquanto roda os testes.
+        [
+            NODE,
+            str(VITE),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(porta_vite),
+            "--strictPort",
+            "--bypass-lock",
+        ],
         FRONTEND,
         env,
         pasta / "vite.log",

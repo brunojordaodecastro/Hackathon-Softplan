@@ -9,8 +9,8 @@ Rotas:
 * ``GET    /api/documents``: ``[{id, name, size, uploaded_at, chunks}]``.
 * ``POST   /api/documents``: envio ``multipart`` no campo ``file``; ingere no Neo4j.
 * ``DELETE /api/documents/{id}``: remove do Neo4j e da pasta ``documentos/``.
-
-A rota de mapa (``/api/locations``) ainda nao existe.
+* Rotas do pre-validador Sinter (botao Mapa): ``/api/importacoes...`` e
+  ``/api/assistente...``, em :mod:`backend.api.rotas_sinter`.
 """
 
 from __future__ import annotations
@@ -24,7 +24,9 @@ from typing import Annotated
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from backend.api.rotas_sinter import router as rotas_sinter
 from backend.busca.config import ConfigBusca
+from backend.busca.fabrica import criar_servico_busca
 from backend.chatbot.agente import AgenteChat
 from backend.chatbot.config import ConfigChat
 from backend.chatbot.fabrica import criar_agente
@@ -44,6 +46,10 @@ from backend.ingestao.documentos import (
 from backend.ingestao.embeddings import ClienteEmbedding
 from backend.ingestao.pipeline import PipelineIngestao
 from backend.ingestao.tokenizador import TokenizadorLlama
+from backend.sinter.assistente import AssistenteSinter
+from backend.sinter.regras import ConjuntoRegras
+from backend.sinter.repositorio import RepositorioSinter
+from backend.sinter.servico import ServicoSinter
 from dados.conexao import ConfigNeo4j, criar_driver, verificar_conexao
 from dados.esquema import criar_esquema
 from dados.repositorio import RepositorioDocumentos
@@ -155,6 +161,8 @@ def create_app(
     ollama: ClienteOllama | None = None,
     config_chat: ConfigChat | None = None,
     documentos: GerenciadorDocumentos | None = None,
+    servico_sinter: ServicoSinter | None = None,
+    assistente_sinter: AssistenteSinter | None = None,
 ) -> FastAPI:
     """Cria a aplicacao FastAPI.
 
@@ -175,6 +183,11 @@ def create_app(
     documentos : GerenciadorDocumentos or None, optional
         Gerenciador de documentos injetado. So e usado junto com
         ``agente``; sem ele, as rotas de documentos respondem 503.
+    servico_sinter : ServicoSinter or None, optional
+        Servico do pre-validador injetado (testes). Sozinho ou junto com
+        ``agente``, faz a aplicacao nao montar nada real.
+    assistente_sinter : AssistenteSinter or None, optional
+        Assistente do pre-validador injetado (testes).
 
     Returns
     -------
@@ -188,6 +201,7 @@ def create_app(
     """
     if agente is not None and ollama is None:
         raise ValueError("Informe ollama junto com agente")
+    injetado = agente is not None or servico_sinter is not None
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
@@ -204,12 +218,14 @@ def create_app(
             Gerador do ``lifespan``: o codigo antes do ``yield`` roda ao
             iniciar e o ``finally`` fecha o driver do Neo4j ao encerrar.
         """
-        if agente is not None:
+        if injetado:
             app.state.agente = agente
             app.state.ollama = ollama
-            app.state.config_chat = config_chat or agente.config
+            app.state.config_chat = config_chat or (agente.config if agente else ConfigChat())
             app.state.documentos = documentos
             app.state.verificar_neo4j = None
+            app.state.sinter = servico_sinter
+            app.state.assistente_sinter = assistente_sinter
             yield
             return
         cfg_chat = config_chat or ConfigChat.do_ambiente()
@@ -228,12 +244,16 @@ def create_app(
         app.state.config_chat = cfg_chat
         app.state.documentos = _criar_gerenciador(driver, cfg_ingestao, cfg_neo4j.database)
         app.state.verificar_neo4j = _verificador_neo4j(driver)
+        app.state.sinter, app.state.assistente_sinter = _montar_sinter(
+            driver, cfg_neo4j.database, app.state.ollama, cfg_chat, cfg_busca
+        )
         try:
             yield
         finally:
             driver.close()
 
-    app = FastAPI(title="RAG chatbot", lifespan=ciclo_de_vida)
+    app = FastAPI(title="RAG chatbot e pre-validador Sinter", lifespan=ciclo_de_vida)
+    app.include_router(rotas_sinter)
 
     @app.get("/api/health")
     def saude(request: Request) -> dict:
@@ -490,6 +510,43 @@ def _criar_gerenciador(
         config.tokens_por_chunk,
     )
     return GerenciadorDocumentos(pipeline, repositorio, ConfigDocumentos.do_ambiente())
+
+
+def _montar_sinter(
+    driver: object,
+    database: str | None,
+    ollama: ClienteOllama,
+    config_chat: ConfigChat,
+    config_busca: ConfigBusca,
+) -> tuple[ServicoSinter, AssistenteSinter]:
+    """Monta o pre-validador sobre o mesmo driver do RAG, com rotulos proprios.
+
+    Parameters
+    ----------
+    driver : neo4j.Driver
+        Driver da aplicacao.
+    database : str or None
+        Banco do Neo4j.
+    ollama : ClienteOllama
+        Modelo local usado pelo assistente.
+    config_chat : ConfigChat
+        Limites do modelo.
+    config_busca : ConfigBusca
+        Busca no banco de vetores (documentos do botao Documentos).
+
+    Returns
+    -------
+    tuple (ServicoSinter, AssistenteSinter)
+        Servico e assistente prontos.
+    """
+    repositorio = RepositorioSinter(driver, database=database)
+    try:
+        repositorio.criar_esquema()
+    except Exception as erro:  # noqa: BLE001 - a API sobe e as rotas mostram o problema
+        log.warning("Esquema do pre-validador nao criado: %s", erro)
+    servico = ServicoSinter(repositorio, ConjuntoRegras.carregar())
+    busca = criar_servico_busca(driver, config_busca, database=database)
+    return servico, AssistenteSinter(servico, ollama, config_chat, busca=busca)
 
 
 def _verificador_neo4j(driver: object) -> Callable[[], bool]:

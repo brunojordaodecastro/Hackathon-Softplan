@@ -1,0 +1,331 @@
+{
+  "versao": "sinter-urbano-recorte-v1",
+  "descricao": "Recorte das regras do Módulo Urbano do Sinter implementado no pré-validador. Os trechos citam o Manual do Sinter (versão 1.18, 23/11/2026) e a especificação do hackathon.",
+  "regras": [
+    {
+      "id": "DOM-001",
+      "campo": "tipo_cadastro",
+      "campo_sinter": "tipoImovel",
+      "rotulo": "Tipo do imóvel",
+      "aplica_a": ["todos"],
+      "verificacao": "de_para",
+      "parametros": {},
+      "exigir_coluna": true,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Tipo do cadastro ausente",
+        "invalido": "Tipo do cadastro sem de-para para o Sinter"
+      },
+      "acao": "Confira o tipo do imóvel. No leiaute municipal, só Terreno (1) e Unidade (2) têm enquadramento; no leiaute do Sinter, tipoImovel 1 (territorial) ou 2 (predial). As regras que dependem do tipo não foram aplicadas.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Domínio Tipo Imóvel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/api/dominios/tipo-imovel.html",
+        "trecho": "tipoImovel: 01 Territorial (sem edificação); 02 Predial (com edificação); 03 Bem imóvel de características especiais."
+      }
+    },
+    {
+      "id": "INSC-001",
+      "campo": "inscricao_imobiliaria",
+      "campo_sinter": "inscricaoImobiliaria",
+      "rotulo": "Inscrição imobiliária",
+      "aplica_a": ["todos"],
+      "verificacao": "obrigatorio",
+      "parametros": {"tamanho_maximo": 45},
+      "exigir_coluna": true,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Inscrição imobiliária vazia",
+        "invalido": "Inscrição imobiliária com mais de 45 caracteres"
+      },
+      "acao": "Localize a inscrição da unidade no cadastro municipal e informe o código completo.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "inscricaoImobiliaria: código de identificação do imóvel na base municipal; string (até 45 caracteres); obrigatório."
+      }
+    },
+    {
+      "id": "INSC-002",
+      "campo": "inscricao_imobiliaria",
+      "campo_sinter": "inscricaoImobiliaria",
+      "rotulo": "Inscrição imobiliária",
+      "aplica_a": ["todos"],
+      "verificacao": "unica",
+      "parametros": {},
+      "exigir_coluna": true,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "invalido": "Inscrição imobiliária repetida no arquivo"
+      },
+      "acao": "Confira qual linha corresponde à unidade. A inscrição deve identificar uma única unidade no arquivo importado.",
+      "fonte": {
+        "titulo": "Especificação do hackathon – Importação dos dados",
+        "url": "",
+        "trecho": "A inscrição identifica a unidade dentro do lote importado."
+      }
+    },
+    {
+      "id": "TERR-001",
+      "campo": "area_terreno",
+      "campo_sinter": "areaTerreno",
+      "rotulo": "Área do terreno",
+      "aplica_a": ["todos"],
+      "verificacao": "numero_positivo",
+      "parametros": {"inteiros": 12, "decimais": 4, "zero_conta_como_vazio": false},
+      "exigir_coluna": true,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Área do terreno ausente",
+        "invalido": "Área do terreno inválida"
+      },
+      "acao": "Confira a área do terreno na ficha cadastral ou na matrícula e informe o valor em m², maior que zero.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "areaTerreno: área total do terreno (m²); numérico com 12 inteiros e 4 decimais; obrigatório."
+      }
+    },
+    {
+      "id": "PRED-001",
+      "campo": "area_construida",
+      "campo_sinter": "areaConstruida",
+      "rotulo": "Área construída",
+      "aplica_a": ["predial"],
+      "verificacao": "numero_positivo",
+      "parametros": {"inteiros": 12, "decimais": 4, "zero_conta_como_vazio": true},
+      "exigir_coluna": true,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Área construída ausente",
+        "invalido": "Área construída inválida"
+      },
+      "acao": "Confira a área construída da unidade na ficha cadastral ou no documento de referência e informe o valor em m².",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "areaConstruida: área total construída (m²). Se tipoImovel = 2 → obrigatório."
+      }
+    },
+    {
+      "id": "PRED-002",
+      "campo": "tipo_arquitetonico",
+      "campo_sinter": "tpArquitetonico",
+      "rotulo": "Tipo arquitetônico",
+      "aplica_a": ["predial"],
+      "verificacao": "dominio",
+      "parametros": {"dominio": "tipo_arquitetonico"},
+      "exigir_coluna": true,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Tipo arquitetônico ausente",
+        "invalido": "Tipo arquitetônico fora do domínio do Sinter"
+      },
+      "acao": "Confira na ficha da edificação o tipo arquitetônico (por exemplo 01 Casa, 02 Apartamento, 05 Sala, 07 Loja) e informe o código do domínio.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "tpArquitetonico: tipo arquitetônico da edificação (ex.: casa, apartamento, sala). Se tipoImovel = 2 → obrigatório. Ver tabela de domínio."
+      }
+    },
+    {
+      "id": "TERR-002",
+      "campo": "area_construida",
+      "campo_sinter": "areaConstruida",
+      "rotulo": "Área construída",
+      "aplica_a": ["territorial"],
+      "verificacao": "vazio",
+      "parametros": {"zero_conta_como_vazio": true},
+      "exigir_coluna": false,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "preenchido": "Imóvel territorial com área construída preenchida"
+      },
+      "acao": "Em imóvel territorial a área construída fica sem preenchimento. Confira se o tipo do cadastro está correto ou retire o valor.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "areaConstruida: se tipoImovel = 1 → não deve ser informado. Quando tipoImovel = 1 e areaConstruida preenchida, não recebe CIB."
+      }
+    },
+    {
+      "id": "TERR-003",
+      "campo": "tipo_arquitetonico",
+      "campo_sinter": "tpArquitetonico",
+      "rotulo": "Tipo arquitetônico",
+      "aplica_a": ["territorial"],
+      "verificacao": "vazio",
+      "parametros": {"zero_conta_como_vazio": false},
+      "exigir_coluna": false,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "preenchido": "Imóvel territorial com tipo arquitetônico preenchido"
+      },
+      "acao": "Em imóvel territorial o tipo arquitetônico fica sem preenchimento. Confira se o tipo do cadastro está correto ou retire o valor.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "tpArquitetonico: se tipoImovel = 1 → não deve ser informado. Quando tipoImovel = 1 e tpArquitetonico preenchido não recebe CIB."
+      }
+    },
+    {
+      "id": "TERR-004",
+      "campo": "area_total_construida",
+      "campo_sinter": "areaConstruida",
+      "rotulo": "Área total construída do lote",
+      "aplica_a": ["territorial"],
+      "verificacao": "vazio",
+      "parametros": {"zero_conta_como_vazio": true},
+      "exigir_coluna": false,
+      "severidade": "aviso",
+      "categoria": "cadastral",
+      "mensagens": {
+        "preenchido": "Terreno com área construída registrada no lote"
+      },
+      "acao": "Confira se as edificações do lote estão cadastradas como unidades próprias. Se não estiverem, o tipo do cadastro pode estar errado.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeraisImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "areaConstruida: se tipoImovel = 1 → não deve ser informado. O campo municipal area_total_construida indica edificação no lote."
+      }
+    },
+    {
+      "id": "CEP-001",
+      "campo": "cep",
+      "campo_sinter": "cep",
+      "rotulo": "CEP",
+      "aplica_a": ["todos"],
+      "verificacao": "regex",
+      "parametros": {"padrao": "^[0-9]{8}$"},
+      "exigir_coluna": false,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "CEP ausente",
+        "invalido": "CEP inválido"
+      },
+      "acao": "Consulte o endereço de localização no cadastro municipal e confira o CEP de oito dígitos, sem traço.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), EnderecoImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "cep: Código de Endereçamento Postal; string (8 dígitos); obrigatório."
+      }
+    },
+    {
+      "id": "LOGR-001",
+      "campo": "nome_logradouro",
+      "campo_sinter": "nomeLogradouro",
+      "rotulo": "Nome do logradouro",
+      "aplica_a": ["todos"],
+      "verificacao": "obrigatorio",
+      "parametros": {"tamanho_maximo": 300},
+      "exigir_coluna": false,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Logradouro ausente",
+        "invalido": "Logradouro com mais de 300 caracteres"
+      },
+      "acao": "Consulte o endereço de localização no cadastro municipal e informe o nome oficial do logradouro.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), EnderecoImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "nomeLogradouro: nome oficial do logradouro; string (até 300 caracteres); obrigatório."
+      }
+    },
+    {
+      "id": "BAIRRO-001",
+      "campo": "bairro",
+      "campo_sinter": "bairro",
+      "rotulo": "Bairro",
+      "aplica_a": ["todos"],
+      "verificacao": "obrigatorio_se",
+      "parametros": {"campo_condicao": "tem_bairro", "valores": ["true", "1", "sim", "s"], "tamanho_maximo": 30},
+      "exigir_coluna": false,
+      "severidade": "erro",
+      "categoria": "cadastral",
+      "mensagens": {
+        "ausente": "Bairro ausente",
+        "invalido": "Bairro com mais de 30 caracteres"
+      },
+      "acao": "O imóvel informa temBairro = true. Consulte o endereço de localização no cadastro municipal e informe o bairro.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), EnderecoImovel",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "bairro: bairro / divisão política; string (até 30 caracteres); obrigatório se temBairro = true."
+      }
+    },
+    {
+      "id": "GEO-001",
+      "campo": "geolot",
+      "campo_sinter": "idLotePoligono",
+      "rotulo": "Vínculo com o lote",
+      "aplica_a": ["todos"],
+      "verificacao": "geo_vinculo",
+      "parametros": {},
+      "exigir_coluna": true,
+      "severidade": "alerta",
+      "categoria": "mapa",
+      "mensagens": {
+        "ausente": "Lote sem geometria"
+      },
+      "acao": "Confira o geolot da unidade e se o polígono do lote está no GeoJSON importado.",
+      "fonte": {
+        "titulo": "Manual do Sinter – Modelo de Dados (Payload), DadosGeo",
+        "url": "https://docs.receitafederal.gov.br/sinter/literal/guide/ui/modelo-dados-payload.html",
+        "trecho": "idLotePoligono: identificador do lote polígono associado à unidade imobiliária no município."
+      }
+    },
+    {
+      "id": "GEO-002",
+      "campo": "geolot",
+      "campo_sinter": "idLotePoligono",
+      "rotulo": "Geometria do lote",
+      "aplica_a": ["todos"],
+      "verificacao": "geo_geometria",
+      "parametros": {"tipos_aceitos": ["Polygon", "MultiPolygon"]},
+      "exigir_coluna": true,
+      "severidade": "alerta",
+      "categoria": "mapa",
+      "mensagens": {
+        "vazia": "Geometria do lote vazia",
+        "invalida": "Geometria do lote inválida",
+        "tipo": "Geometria do lote não é polígono"
+      },
+      "acao": "Revise o polígono do lote na base geográfica: ele precisa ser Polygon ou MultiPolygon, fechado e sem autointerseção.",
+      "fonte": {
+        "titulo": "Especificação do hackathon – Geoprocessamento em código",
+        "url": "",
+        "trecho": "Aceitar Polygon ou MultiPolygon e registrar alertas de vínculo ausente ou geometria vazia ou inválida."
+      }
+    },
+    {
+      "id": "GEO-003",
+      "campo": "area_terreno",
+      "campo_sinter": "areaTerreno",
+      "rotulo": "Área do terreno x geometria",
+      "aplica_a": ["todos"],
+      "verificacao": "geo_area",
+      "parametros": {"crs_metrico": "EPSG:31982", "tolerancia_relativa": 0.10},
+      "exigir_coluna": true,
+      "severidade": "aviso",
+      "categoria": "mapa",
+      "mensagens": {
+        "divergente": "Área do lote difere da área cadastral"
+      },
+      "acao": "Compare a área do polígono com a matrícula ou a ficha do terreno. A diferença é um alerta para conferência, não uma correção automática.",
+      "fonte": {
+        "titulo": "Especificação do hackathon – Checagem adicional",
+        "url": "",
+        "trecho": "Se compararem área geométrica e área cadastral do terreno, reprojetem para um sistema em metros e tratem a diferença como alerta. A área SIG do lote e a área do cadastro são campos distintos, então a diferença não bloqueia o imóvel."
+      }
+    }
+  ]
+}

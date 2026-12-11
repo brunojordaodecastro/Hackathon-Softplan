@@ -1,0 +1,31 @@
+{
+  "versao": "sao-bento-do-sul-2026-12-11",
+  "municipio": "São Bento do Sul - SC",
+  "fonte": {
+    "titulo": "Cadastro Imobiliário de São Bento do Sul, domínio do campo tipo_cadastro (MapServer/14)",
+    "url": "https://geo.saobentodosul.sc.gov.br/server/rest/services/integracao/Cadastro_Imobiliario/MapServer/14"
+  },
+  "de_para": {
+    "campo_origem": "tipo_cadastro",
+    "valores": {
+      "1": {
+        "descricao": "Terreno",
+        "tipo_imovel_sinter": 1,
+        "natureza": "territorial",
+        "observacao": "Terreno do lote, sem edificação própria no cadastro."
+      },
+      "2": {
+        "descricao": "Unidade",
+        "tipo_imovel_sinter": 2,
+        "natureza": "predial",
+        "observacao": "Unidade edificada vinculada ao lote."
+      },
+      "3": {
+        "descricao": "Rural",
+        "tipo_imovel_sinter": null,
+        "natureza": null,
+        "observacao": "Imóvel rural: fora do Módulo Urbano do Sinter, sem enquadramento neste recorte."
+      }
+    }
+  }
+}

@@ -9,3 +9,6 @@ uvicorn
 pydantic
 pdfplumber
 python-multipart
+numpy
+shapely
+pyproj

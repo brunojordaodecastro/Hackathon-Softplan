@@ -1,0 +1,7 @@
+﻿inscricaoImobiliaria,geolot,campo,valor_no_teste,valor_original,resultado_esperado,acao_esperada
+01.13.0013.1803,01.13.0013.1803,cep,(ausente),89289613,CEP_AUSENTE,Solicitar CEP; restaurar a partir da base original.
+01.04.0004.0904,01.04.0004.0904,cep,12345,89287580,CEP_FORMATO,Indicar que o CEP exige 8 dígitos.
+01.12.0078.0062,01.12.0078.0062,bairro,(ausente),SERRA ALTA,BAIRRO_AUSENTE,Pedir bairro porque temBairro=true.
+01.03.0058.0282,01.03.0058.0282,areaConstruida,12.5,(vazio),AREA_CONSTRUIDA_INDEVIDA,Solicitar retirada da área construída do territorial.
+01.02.0018.0545.001,01.02.0018.0545,areaConstruida,(ausente),426.64,AREA_CONSTRUIDA_AUSENTE,"Pedir área construída para o predial, sem estimar o valor."
+01.06.0017.0541.001,01.06.0017.0541,geometria,(ausente),Polígono presente,POLIGONO_AUSENTE,Sinalizar ausência de polígono na base do mapa; manter o imóvel na lista.

@@ -1,0 +1,27 @@
+{
+  "versao": "manual-sinter-urbano-1.18",
+  "fonte": {
+    "titulo": "Manual do Sinter – Módulo Urbano, tabelas de domínio (versão 1.18, 23/11/2026)",
+    "url": "https://docs.receitafederal.gov.br/sinter/literal/api/dominios/tipo-imovel.html"
+  },
+  "dominios": {
+    "tipo_imovel": {
+      "1": "Territorial (sem edificação)",
+      "2": "Predial (com edificação)",
+      "3": "Bem imóvel de características especiais"
+    },
+    "tipo_arquitetonico": {
+      "01": "Casa",
+      "02": "Apartamento",
+      "03": "Vaga de garagem",
+      "04": "Laje",
+      "05": "Sala",
+      "06": "Conjunto de salas",
+      "07": "Loja",
+      "08": "Sobreloja",
+      "09": "Estacionamento",
+      "10": "Barraco",
+      "11": "Galpão"
+    }
+  }
+}

@@ -31,11 +31,12 @@ No Windows, se o `npm` não for reconhecido logo após instalar o Node.js, feche
 frontend/
 ├─ src/
 │  ├─ main.jsx        # ponto de entrada do React
-│  ├─ App.jsx         # layout com barra lateral e as três abas
+│  ├─ App.jsx         # barra superior com as três abas
 │  ├─ api.js          # cliente HTTP e contrato com o backend
 │  ├─ Documents.jsx   # aba de ingestão e listagem de documentos
 │  ├─ Chat.jsx        # componente de chat (reutilizável)
-│  ├─ MapView.jsx     # aba do mapa (chat à esquerda, mapa ao centro)
+│  ├─ SinterView.jsx  # aba Mapa: pré-validador Sinter (importação, mapa, assistente)
+│  ├─ SinterView.css  # estilos da aba Mapa
 │  ├─ App.css         # estilos da aplicação
 │  └─ index.css       # tokens de tema (claro/escuro) e base
 ├─ vite.config.js     # config do Vite e proxy /api
@@ -46,7 +47,10 @@ frontend/
 
 - **Documentos** — ingestão por arrastar-e-soltar ou seleção de arquivos. Aceita PDF, DOCX e CSV, com limite de 10 documentos por sessão (barra de capacidade). Permite remover documentos.
 - **Chatbot** — conversa com os dados. Seletor de modelo (preenchido a partir dos modelos carregados no llama.cpp), histórico salvo no `localStorage` e botão "Ver contexto" para inspecionar os trechos usados em cada resposta.
-- **Mapa** — chat à esquerda e um mapa (Leaflet + OpenStreetMap) ao centro, com marcadores dos locais extraídos dos documentos. O mapa reenquadra automaticamente nos pontos e destaca os locais retornados pela última resposta do chat.
+- **Mapa (Pré-validador Sinter)**: funcionalidade separada do RAG, em três colunas.
+  - À esquerda: importação do `cadastro_imobiliario.csv`, do `lotes.geojson` e, opcionalmente, do CSV original como evidência (o nome com "original" ou "referência" identifica esse arquivo). Abaixo fica a lista de imóveis com o filtro por status.
+  - No centro: mapa (Leaflet + OpenStreetMap) com os lotes coloridos por status. O lote selecionado fica em destaque, e o rodapé mostra os contadores de pendências e alertas.
+  - À direita: assistente de revisão. "Como resolver?" explica a pendência e cita a fonte. Os campos "valor conferido" e "fonte" alimentam "Confirmar e revalidar", e o histórico de correções aparece logo abaixo. Também há perguntas livres, restritas a temas jurídicos e normativos.
 
 ## Conexão com o backend
 
@@ -60,8 +64,13 @@ O contrato esperado está documentado em `src/api.js`:
 | `POST` | `/api/documents` | Upload multipart (campo `file`) |
 | `DELETE` | `/api/documents/:id` | Remove um documento |
 | `GET` | `/api/models` | Modelos do llama.cpp. Aceita o formato OpenAI `{ data: [{ id }] }`, `[{ name }]` ou `["nome"]` |
-| `POST` | `/api/chat` | `{ model, message, session_id }` → `{ answer, context: [{ source, text }], locations? }` |
-| `GET` | `/api/locations` | Pontos geográficos: `[{ id, name, lat, lng, description, source }]` |
+| `POST` | `/api/chat` | `{ model, message, session_id }` → `{ answer, context: [{ source, text }] }` |
+| `POST` | `/api/importacoes` | Multipart: `cadastro` (CSV), `lotes` (GeoJSON), `referencia` (CSV, opcional) |
+| `GET` | `/api/importacoes/:id/imoveis` | Imóveis, status, pendências, extensão e GeoJSON dos lotes |
+| `PATCH` | `/api/importacoes/:id/imoveis/:inscricao` | `{ campo, valor, fonte }`: registra a correção e revalida |
+| `POST` | `/api/assistente/explicar` | `{ importacao_id, inscricao, pendencia_id }`: explicação, próxima ação e fonte |
+| `POST` | `/api/assistente/perguntar` | `{ importacao_id, inscricao, pergunta }`: só temas jurídicos |
+| `GET` | `/api/assistente/status` | `{ online }` do modelo local |
 
 Observações:
 
