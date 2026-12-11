@@ -1,10 +1,14 @@
 """Pré-validador Sinter: regras em código (arquivo JSON versionado) + explicação por LLM.
 
 python validar.py                      # só as regras, sem LLM
-python validar.py --llm                # pede a explicação ao Ollama/servidor (OLLAMA_URL, OLLAMA_MODEL)
+python validar.py --llm                # pede a explicação ao servidor de LLM (ver explicacao.py: LLM_API, LLM_BASE_URL, LLM_MODEL)
 python validar.py --mostrar-prompt     # mostra exatamente o que a LLM recebe, sem chamar
 
-A LLM NUNCA decide se o registro passa: recebe a pendência já detectada e só explica.
+A LLM NUNCA decide se o registro passa: recebe a pendência já detectada e só explica, e a resposta
+é validada em código (explicacao.validar_explicacao) antes de ser usada.
+
+Uso como biblioteca (ex.: pela API): validar_arquivo(conteudo, areas_lotes) devolve um dicionário com
+o resumo, os imóveis com suas pendências e os registros prontos; não imprime nem grava nada.
 """
 import argparse
 import json
@@ -12,7 +16,12 @@ import math
 import os
 import re
 
-import requests
+try:  # como pacote (backend.sinter.validar) ou como script (python validar.py)
+    from . import explicacao
+except ImportError:
+    import explicacao
+
+SISTEMA = explicacao.SISTEMA
 
 AQUI = os.path.dirname(os.path.abspath(__file__))  # caminhos relativos ao módulo, não ao diretório atual
 
@@ -49,14 +58,18 @@ def carregar_lotes(caminho):
     return out
 
 
-def chave_lote(d):
-    """idParcela, senão a inscrição; unidade '...0035.001' cai no lote '...0035'."""
+def chave_lote(d, areas=None):
+    """idParcela, senão a inscrição; unidade '...0035.001' cai no lote '...0035'.
+    `areas`: dicionário lote -> m²; sem ele, usa o AREAS_MAPA do módulo."""
+    areas = AREAS_MAPA if areas is None else areas
     for k in (d.get("idParcela"), d.get("inscricaoImobiliaria")):
-        if k and k in AREAS_MAPA:
+        if k and k in areas:
             return k
     ins = str(d.get("inscricaoImobiliaria") or "")
     base = ins.rsplit(".", 1)[0] if ins.count(".") >= 4 else ins
-    return base if base in AREAS_MAPA else None
+    return base if base in areas else None
+
+
 RAG_CAMPOS = {c["campo"]: c for c in json.load(open(caminho("rag", "rag_campos.json"), encoding="utf-8"))}
 CAMPOS_PESSOAIS = {"Titular", "ITBI", "TransmitenteITBI", "AdquirenteITBI"}  # nunca vão para a tela nem para a LLM
 
@@ -113,7 +126,13 @@ def como_veio(v):
     return f" (veio como texto '{v}'; precisa ser número, com ponto decimal)" if isinstance(v, str) else ""
 
 
-def checar(reg):
+def checar(reg, areas_lotes=None):
+    """Falhas de um registro. `areas_lotes` (lote -> m²) liga as regras geográficas: com ele, o
+    lote sem polígono (G03) também é checado. Sem ele, usa AREAS_MAPA/LOTES_CARREGADOS do módulo."""
+    if areas_lotes is None:
+        areas, lotes_carregados = AREAS_MAPA, LOTES_CARREGADOS[0]
+    else:
+        areas, lotes_carregados = areas_lotes, True
     d = plano(reg)
     tipo = d.get("tipoImovel")
     if isinstance(tipo, bool):  # True == 1 em Python: não pode virar "territorial"
@@ -191,24 +210,13 @@ def checar(reg):
             elif int(str(v)) < 1000000:
                 f(r, f"CEP inexistente (veio '{v}'; os CEPs começam em 01000-000)", v)
         elif t == "geo_lote_ausente":
-            if LOTES_CARREGADOS[0] and chave_lote(d) is None:
+            if lotes_carregados and chave_lote(d, areas) is None:
                 f(r, "imóvel sem polígono correspondente na camada de lotes do mapa; mantido na lista")
         elif t == "geo_area_vs_lote":
-            a_mapa = AREAS_MAPA.get(chave_lote(d))
+            a_mapa = areas.get(chave_lote(d, areas))
             if a_mapa and numero(v) is not None and v > 0 and abs(v - a_mapa) / a_mapa > r["tolerancia"]:
                 f(r, f"área no cadastro ({v} m²) difere {abs(v - a_mapa) / a_mapa:.0%} da área do lote no mapa ({a_mapa} m²)", v)
     return falhas
-
-
-SISTEMA = """Você explica pendências de cadastro imobiliário antes do envio ao Sinter (Receita Federal).
-Recebe UMA pendência já detectada por regra. Não decida se o registro está certo ou errado: isso já foi decidido.
-Responda em JSON com:
-- "para_servidor": 1 a 2 frases técnicas, citando o campo e a regra.
-- "para_cidadao": 1 a 2 frases simples, sem jargão, dizendo o que ele precisa informar ou enviar. Se quem corrige é só o servidor, escreva "".
-- "documento_sugerido": documento que comprovaria a correção (ex.: matrícula, habite-se, planta), ou "".
-Nunca estime nem sugira valores numéricos (áreas, anos, CEP): peça o dado e o documento que o comprova.
-Use SOMENTE o "trecho_oficial" e os dados da entrada. Se algo não estiver ali, não afirme.
-Não invente valores, números de lei ou prazos que não estejam na entrada."""
 
 
 def trechos_extras(campo, k=2):
@@ -235,30 +243,119 @@ def trechos_extras(campo, k=2):
     return achados
 
 
-def prompt_pendencia(reg, falha):
+CAMPOS_CONTEXTO = ("tipoImovel", "tpArquitetonico", "destinacaoImovel", "areaTerreno", "areaConstruida", "temBairro")
+
+
+def contexto_imovel(reg):
+    """Só estes campos do imóvel vão para a LLM (lista fixa: nada de Titular/ITBI nem endereço)."""
     d = plano(reg)
-    contexto = {k: d.get(k) for k in ("tipoImovel", "tpArquitetonico", "destinacaoImovel", "areaTerreno",
-                                       "areaConstruida", "temBairro") if k in d}
+    return {k: d.get(k) for k in CAMPOS_CONTEXTO if k in d}
+
+
+def montar_entrada_llm(inscricao, contexto, falha):
+    """JSON que a LLM recebe para UMA pendência. `falha` é um item de `pendencias` (o `id` não vai)."""
+    falha = {k: v for k, v in falha.items() if k != "id"}
     chave = "areaTerreno_geo" if falha["regra"].startswith("G") else falha["campo"]
     oficial = RAG_CAMPOS.get(chave, {})
-    return {"manual": REGRAS["manual"], "inscricao": d.get("inscricaoImobiliaria"), "pendencia": falha,
+    return {"manual": REGRAS["manual"], "inscricao": inscricao, "pendencia": falha,
             "contexto_do_imovel": contexto,
             "trecho_oficial": {"fonte": oficial.get("fonte"), "texto": oficial.get("texto")},
             "trechos_documentos": trechos_extras(falha["campo"])}
 
 
+def prompt_pendencia(reg, falha):
+    return montar_entrada_llm(plano(reg).get("inscricaoImobiliaria"), contexto_imovel(reg), falha)
+
+
 def explicar(entrada):
-    url = os.getenv("OLLAMA_URL", "http://localhost:11434")
-    r = requests.post(f"{url}/api/chat", timeout=120, json={
-        "model": os.getenv("OLLAMA_MODEL", "qwen2.5:7b-instruct"), "stream": False, "format": "json",
-        "options": {"temperature": 0},
-        "messages": [{"role": "system", "content": SISTEMA},
-                     {"role": "user", "content": json.dumps(entrada, ensure_ascii=False)}]})
-    r.raise_for_status()
-    return json.loads(r.json()["message"]["content"])
+    """Resposta crua da LLM, sem validar. Para a tela, use explicar_seguro."""
+    return explicacao.chamar_llm(entrada)
 
 
-if __name__ == "__main__":
+def explicar_seguro(entrada, chamar=None):
+    """Explicação validada; cai no texto fixo do JSON de regras se a LLM falhar ou for rejeitada."""
+    return explicacao.explicar_seguro(entrada, chamar)
+
+
+def sem_dados_pessoais(reg):
+    """Cópia do registro sem os blocos Titular/ITBI (também dentro de "ui") e sem chaves '_'."""
+    def limpo(d):
+        return {k: v for k, v in d.items() if not k.startswith("_") and k not in CAMPOS_PESSOAIS}
+    out = limpo(reg)
+    if isinstance(out.get("ui"), dict):
+        out["ui"] = limpo(out["ui"])
+    return out
+
+
+def decodificar(bruto):
+    """Bytes do upload -> (texto, avisos). UTF-8 (com ou sem BOM); senão latin-1 (Excel antigo)."""
+    if isinstance(bruto, str):
+        return bruto, []
+    try:
+        return bruto.decode("utf-8-sig"), []
+    except UnicodeDecodeError:
+        return bruto.decode("latin-1"), ["arquivo não está em UTF-8; lido como latin-1 (Excel antigo). Confira acentos."]
+
+
+def validar_arquivo(conteudo, areas_lotes=None):
+    """Valida um NDJSON inteiro e devolve dados (não imprime, não grava, não guarda estado).
+
+    conteudo     texto ou bytes do NDJSON (um registro por linha; aceita {"operacao","ui"} ou o registro puro)
+    areas_lotes  lote -> m² (de carregar_lotes); com ele, G01 e G03 valem. None: usa o AREAS_MAPA do módulo.
+
+    Devolve:
+      manual, total, prontos (podem ir no NDJSON: sem pendência que impeça o CIB), com_alerta,
+      percentual, por_regra, avisos,
+      imoveis: [{id, linha, inscricao, status, impede_cib, caso, contexto, pendencias[], erro_json}]
+        status = "pronto" | "alerta" (só avisos, pode enviar) | "pendente" (impede o CIB) | "invalido"
+        pendencia = {id, regra, campo, problema, valor, quem_corrige, impede_cib, explicacao{3 textos}}
+      registros_prontos: registros sem Titular/ITBI, na ordem do arquivo, para exportar
+    """
+    texto, avisos = decodificar(conteudo)
+    imoveis, registros_prontos, por_regra, vistas, total = [], [], {}, {}, 0
+    for n, linha in enumerate(texto.splitlines(), 1):
+        if not linha.strip():
+            continue
+        total += 1
+        iid = f"L{n}"
+        try:
+            reg = json.loads(linha)
+            for bloco in desembrulhar(reg).values():
+                if isinstance(bloco, dict):
+                    normalizar(bloco)
+        except (json.JSONDecodeError, AttributeError) as e:
+            por_regra["JSON"] = por_regra.get("JSON", 0) + 1
+            imoveis.append({"id": iid, "linha": n, "inscricao": None, "status": "invalido", "impede_cib": True,
+                            "caso": None, "contexto": {}, "pendencias": [], "erro_json": str(e)})
+            continue
+        falhas = checar(reg, areas_lotes)
+        ins = desembrulhar(reg).get("DadosGeraisImovel", {}).get("inscricaoImobiliaria")
+        ins = str(ins).strip().upper() if ins is not None else None
+        if ins and ins in vistas:
+            rd = next(x for x in REGRAS["regras"] if x["id"] == "D01")
+            falhas.append({"regra": "D01", "campo": "inscricaoImobiliaria", "problema": f"inscrição repetida no arquivo (já veio na linha {vistas[ins]})",
+                           "valor": ins, "quem_corrige": "servidor", "impede_cib": True, "explicacao": rd["explicacao"]})
+        vistas.setdefault(ins, n)
+        impede = any(fl["impede_cib"] for fl in falhas)
+        if not impede:  # sem falhas, ou só alertas (ex.: área divergente do mapa): pode ir, mas vale revisar
+            registros_prontos.append(sem_dados_pessoais(reg))
+        for fl in falhas:
+            por_regra[fl["regra"]] = por_regra.get(fl["regra"], 0) + 1
+        imoveis.append({
+            "id": iid, "linha": n, "inscricao": ins, "impede_cib": impede,
+            "status": "pendente" if impede else ("alerta" if falhas else "pronto"),
+            "caso": reg.get("_caso") or None,  # só nos exemplos simulados
+            "contexto": contexto_imovel(reg),
+            "pendencias": [{"id": f"{iid}:{fl['regra']}:{fl['campo']}", **fl} for fl in falhas],
+            "erro_json": None})
+    return {"manual": REGRAS["manual"], "total": total, "prontos": len(registros_prontos),
+            "com_alerta": sum(1 for i in imoveis if i["status"] == "alerta"),
+            "percentual": round(100 * len(registros_prontos) / total, 1) if total else 0.0,
+            "por_regra": por_regra, "avisos": avisos, "imoveis": imoveis,
+            "registros_prontos": registros_prontos}
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     exemplo = next((c for c in (caminho("imoveis_exemplo.ndjson"),
                                 caminho("..", "..", "dados_demo", "imoveis_exemplo.ndjson")) if os.path.exists(c)), None)
@@ -267,64 +364,41 @@ if __name__ == "__main__":
     ap.add_argument("--llm", action="store_true")
     ap.add_argument("--mostrar-prompt", action="store_true")
     ap.add_argument("--lotes", help="GeoJSON dos lotes (WGS84) para a regra de área G01")
-    a = ap.parse_args()
-    if a.lotes:
-        AREAS_MAPA.clear()
-        AREAS_MAPA.update(carregar_lotes(a.lotes))
-        LOTES_CARREGADOS[0] = True
+    a = ap.parse_args(argv)
+    areas = carregar_lotes(a.lotes) if a.lotes else None
 
-    prontos, total, por_regra, vistas = [], 0, {}, {}
-    bruto = open(a.arquivo, "rb").read()
-    try:
-        texto = bruto.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        texto = bruto.decode("latin-1")
-        print("⚠ arquivo não está em UTF-8; lido como latin-1 (Excel antigo). Confira acentos.")
-    for n, linha in enumerate(texto.splitlines(), 1):
-        if not linha.strip():
+    with open(a.arquivo, "rb") as f:
+        r = validar_arquivo(f.read(), areas)
+    for aviso in r["avisos"]:
+        print(f"⚠ {aviso}")
+    for im in r["imoveis"]:
+        if im["status"] == "invalido":
+            print(f"✘ linha {im['linha']}: não é um JSON válido ({im['erro_json']}); registro ignorado")
             continue
-        total += 1
-        try:
-            reg = json.loads(linha)
-            for bloco in desembrulhar(reg).values():
-                if isinstance(bloco, dict):
-                    normalizar(bloco)
-        except (json.JSONDecodeError, AttributeError) as e:
-            por_regra["JSON"] = por_regra.get("JSON", 0) + 1
-            print(f"✘ linha {n}: não é um JSON válido ({e}); registro ignorado")
+        if im["status"] == "pronto":
+            print(f"✔ {im['inscricao']}  pronto para envio")
             continue
-        falhas = checar(reg)
-        ins = desembrulhar(reg).get("DadosGeraisImovel", {}).get("inscricaoImobiliaria")
-        ins = str(ins).strip().upper() if ins is not None else None
-        if ins and ins in vistas:
-            rd = next(x for x in REGRAS["regras"] if x["id"] == "D01")
-            falhas.append({"regra": "D01", "campo": "inscricaoImobiliaria", "problema": f"inscrição repetida no arquivo (já veio na linha {vistas[ins]})",
-                           "valor": ins, "quem_corrige": "servidor", "impede_cib": True, "explicacao": rd["explicacao"]})
-        vistas.setdefault(ins, n)
-        if not falhas:
-            prontos.append({k: v for k, v in reg.items() if not k.startswith("_")})
-            print(f"✔ {ins}  pronto para envio")
-            continue
-        impede = any(fl["impede_cib"] for fl in falhas)
-        if not impede:  # só alertas (ex.: área divergente do mapa): pode ir, mas vale revisar
-            prontos.append({k: v for k, v in reg.items() if not k.startswith("_")})
-        print(f"{'✘' if impede else '⚠'} {ins}  {reg.get('_caso', '') or ('impede CIB' if impede else 'pode ser enviado; revisar')}")
-        for fl in falhas:
-            por_regra[fl["regra"]] = por_regra.get(fl["regra"], 0) + 1
+        impede = im["impede_cib"]
+        print(f"{'✘' if impede else '⚠'} {im['inscricao']}  {im['caso'] or ('impede CIB' if impede else 'pode ser enviado; revisar')}")
+        for fl in im["pendencias"]:
             print(f"    {fl['regra']} {fl['campo']}: {fl['problema']}  → corrige: {fl['quem_corrige']}"
                   f"{'  [impede CIB]' if fl['impede_cib'] else ''}")
-            if a.mostrar_prompt:
-                print("    ENTRADA DA LLM:", json.dumps(prompt_pendencia(reg, fl), ensure_ascii=False))
-            if a.llm:
-                try:
-                    print("    LLM:", json.dumps(explicar(prompt_pendencia(reg, fl)), ensure_ascii=False))
-                except Exception as e:
-                    print("    LLM indisponível:", e)
+            if a.mostrar_prompt or a.llm:
+                entrada = montar_entrada_llm(im["inscricao"], im["contexto"], fl)
+                if a.mostrar_prompt:
+                    print("    ENTRADA DA LLM:", json.dumps(entrada, ensure_ascii=False))
+                if a.llm:
+                    print("    LLM:", json.dumps(explicar_seguro(entrada), ensure_ascii=False))
 
     with open(a.saida, "w", encoding="utf-8") as f:
-        for p in prontos:
+        for p in r["registros_prontos"]:
             f.write(json.dumps(p, ensure_ascii=False) + "\n")
-    if not total:
-        print("Arquivo sem registros."); raise SystemExit(0)
-    print(f"\nResumo: {len(prontos)}/{total} podem ser enviados ({len(prontos)/total:.0%}). Pendências por regra: {por_regra}")
+    if not r["total"]:
+        print("Arquivo sem registros.")
+        raise SystemExit(0)
+    print(f"\nResumo: {r['prontos']}/{r['total']} podem ser enviados ({r['prontos'] / r['total']:.0%}). Pendências por regra: {r['por_regra']}")
     print(f"Regras: {REGRAS['manual']}")
+
+
+if __name__ == "__main__":
+    main()
