@@ -23,23 +23,23 @@
 
 ## Repositório do time (github.com/brunojordaodecastro/Hackathon-Softplan)
 - Frontend React + Vite + react-leaflet (abas Documentos, Chat, Mapa). O `api.js` espera `/api/documents`, `/api/chat`, `/api/models`, `/api/locations`.
-- Backend: RAG com Neo4j (vetor + BM25 + RRF), rerank e Qwen3-Embedding-8B via llama.cpp. **Não existe app FastAPI nem rotas.** A ingestão só lê .txt/.md, embora a tela aceite pdf/docx/csv. Instalação pesada e não testada de ponta a ponta.
+- Backend (main em bedbe6e): RAG com Neo4j (vetor + BM25 + RRF) e rerank; chatbot no Ollama (OLMoE-1B-7B, `OLLAMA_URL`/`CHAT_MODEL`). `backend/api/app.py` (FastAPI) tem `/api/health`, `/api/models`, `/api/chat` e `/api/documents`. **Não tem rota do validador nem `/api/locations`.** A main exige docstrings NumPy (`testes/unit/test_docstrings.py`) e `ruff check`/`ruff format` limpos.
 
-## Branch `feature/pre-validador-sinter`
-1. **Feito:** `backend/sinter/`: validar.py, regras_sinter_v1_12.json, areas_lotes_mapa.json, rag/rag_campos.json, rag/baixar_documentos.py. `dados_demo/imoveis_exemplo.ndjson`. O .gitignore deve incluir `backend/sinter/rag/docs/` e `rag_chunks.jsonl`.
-2. **A fazer:** `backend/app.py` (FastAPI) com `POST /api/validacao` (upload NDJSON/CSV), `GET /api/validacao/resumo`, `POST /api/explicar`, `GET /api/locations` (lotes com status), `GET /api/exportar`. O validar.py já abre os arquivos pelo caminho do próprio módulo e importa como `from sinter import validar`; usar `checar(registro)` por imóvel.
+## Branch `soft001` (pendências completas em backend/sinter/README.md)
+1. **Feito:** `backend/sinter/` (validar.py, explicacao.py, regras, rag/), `dados_demo/`, `testes/unit/test_sinter.py` (pytest, sem rede) e `testes/sinter/` (baterias). `validar_arquivo(conteudo, areas_lotes)` devolve os dados sem estado; `explicar_seguro(entrada)` valida a resposta da LLM e cai no texto fixo.
+2. **A fazer (API, com o time da main):** rotas `POST /api/validacao`, `GET /api/validacao/resumo`, `POST /api/explicar`, rota do mapa (polígonos por status; o `/api/locations` do api.js é de pontos) e `GET /api/exportar`. Upload CSV + de-para não existe.
 3. **A fazer:** `frontend/src/Validacao.jsx` (nova aba): upload, painel, lista de pendências com o código de falha, mapa de lotes em polígonos coloridos por status (preferCanvas), explicação da IA, exportar, tela simulada do protocolo do cidadão.
-4. Testes prontos em backend/sinter/ (testes_ficticios, testes_falhas, comparar_gabarito). Se o time usa pytest, embrulhar os três em `testes/unit/test_sinter.py`.
+4. Antes de mexer no validador: `python -m pytest testes/unit/test_sinter.py` (roda também as baterias de testes/sinter/).
 5. Visual Softplan: fonte Sora; #5C5CFF (primária), #181A29 (escuro), #44486B (texto), #F1F2F7 (fundo), #D9D9FC (lavanda); cards com `border-radius: 40px 0`; botões com 4px.
-6. Plano B: se o Neo4j e os modelos não subirem, a explicação usa a busca por palavra no rag_chunks.jsonl.
+6. Plano B: se o Neo4j e os modelos não subirem, a explicação usa o texto fixo do JSON de regras e a busca por palavra no rag_chunks.jsonl.
 
 ## Base piloto real (dados_demo/sao_bento/)
 - 40 imóveis reais de São Bento do Sul, extraídos em 11/12/2026 do MapServer da prefeitura (geo.saobentodosul.sc.gov.br, Cadastro_Imobiliario), sem titulares. Arquivos: inclusoes.ndjson (formato de envio por arquivo), imoveis.csv, lotes.geojson (WGS84). Amostra intencional: terrenos sem área construída e casas residenciais.
 - `python backend/sinter/validar.py --arquivo dados_demo/sao_bento/inclusoes.ndjson --lotes dados_demo/sao_bento/lotes.geojson` → 40/40 podem ser enviados; 3 alertas de área cadastro × mapa: 01.17.0021.0470 (168%), 01.06.0003.1285 (71%), 01.17.0070.0225 (38%). Esses são os casos da demo no mapa.
-- backend/sinter/testes_falhas.py 20000: fuzz com falhas combinadas; tem que dar tudo certo.
+- testes/sinter/testes_falhas.py 20000: fuzz com falhas combinadas; tem que dar tudo certo.
 - Cada pendência traz "explicacao" fixa do JSON; a LLM só adapta o texto no "Como resolver?".
-- backend/sinter/testes_ficticios.py: 40 casos de borda inventados; rodar antes de mexer no validar.py (tem que dar 40/40).
-- dados_demo/sao_bento_falhas/: mesma base com 6 falhas inseridas + gabarito.csv. `python backend/sinter/comparar_gabarito.py dados_demo/sao_bento_falhas` → 6/6.
+- testes/sinter/testes_ficticios.py: 40 casos de borda inventados; rodar antes de mexer no validar.py (tem que dar 40/40).
+- dados_demo/sao_bento_falhas/: mesma base com 6 falhas inseridas + gabarito.csv. `python testes/sinter/comparar_gabarito.py dados_demo/sao_bento_falhas` → 6/6.
 - Os 10 casos simulados (dados_demo/imoveis_exemplo.ndjson) mostram as falhas do Sinter (0011–0014); declarar que são simulados.
 
 ## Fatos para o pitch (com fonte)

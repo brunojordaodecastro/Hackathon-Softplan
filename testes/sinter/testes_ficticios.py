@@ -1,20 +1,39 @@
 """Bateria de casos fictícios de borda para o validar.py.
 
-python testes_ficticios.py
+python testes/sinter/testes_ficticios.py
 Cada caso parte de um imóvel correto e muda um detalhe. "espera" = regras que DEVEM aparecer
 (conjunto vazio = deve passar limpo). Nenhum dado real: inscrições, ruas e lotes são inventados.
 """
+
 import copy
 import json
 import sys
+from pathlib import Path
 
-import validar as v
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ))  # roda como script, da raiz ou de qualquer pasta
+from backend.sinter import validar as v  # noqa: E402  (depois do sys.path)
 
-BASE = {"DadosGeraisImovel": {"inscricaoImobiliaria": "99.01.0001.0001.001", "tipoImovel": 2, "tpArquitetonico": 1,
-                              "destinacaoImovel": 1, "areaTerreno": 360.0, "areaConstruida": 120.0,
-                              "anoConstrutivo": 2005, "idParcela": "FIC-0001", "temBairro": True},
-        "EnderecoImovel": {"tipoLogradouro": 250, "nomeLogradouro": "DAS ARAUCARIAS", "numeroImovel": "10",
-                           "bairro": "CENTRO", "cep": "89280000"}}
+BASE = {
+    "DadosGeraisImovel": {
+        "inscricaoImobiliaria": "99.01.0001.0001.001",
+        "tipoImovel": 2,
+        "tpArquitetonico": 1,
+        "destinacaoImovel": 1,
+        "areaTerreno": 360.0,
+        "areaConstruida": 120.0,
+        "anoConstrutivo": 2005,
+        "idParcela": "FIC-0001",
+        "temBairro": True,
+    },
+    "EnderecoImovel": {
+        "tipoLogradouro": 250,
+        "nomeLogradouro": "DAS ARAUCARIAS",
+        "numeroImovel": "10",
+        "bairro": "CENTRO",
+        "cep": "89280000",
+    },
+}
 LOTES = {"FIC-0001": 360.0}
 
 
@@ -34,7 +53,9 @@ CASOS = [
     caso("formato de envio {operacao, ui}", [], extra={}),  # embrulhado abaixo
     # --- tipos vindos de CSV/planilha (texto no lugar de número)
     caso("tipoImovel '2' (texto)", [], dg={"tipoImovel": "2"}),
-    caso("tipoImovel '1' (texto) com área construída", ["R03", "R04", "R05"], dg={"tipoImovel": "1"}),
+    caso(
+        "tipoImovel '1' (texto) com área construída", ["R03", "R04", "R05"], dg={"tipoImovel": "1"}
+    ),
     caso("tipoLogradouro '250' (texto)", [], end={"tipoLogradouro": "250"}),
     caso("tipoLogradouro '0250' (zero à esquerda)", [], end={"tipoLogradouro": "0250"}),
     caso("tipoLogradouro true (booleano)", ["R12"], end={"tipoLogradouro": True}),
@@ -49,13 +70,29 @@ CASOS = [
     caso("predial com areaConstruida negativa", ["R04"], dg={"areaConstruida": -50}),
     caso("predial com areaConstruida NaN", ["R04"], dg={"areaConstruida": float("nan")}),
     caso("predial com areaConstruida texto 'abc'", ["R04"], dg={"areaConstruida": "abc"}),
-    caso("territorial correto", [], dg={"tipoImovel": 1}, apagar=("tpArquitetonico", "areaConstruida", "anoConstrutivo")),
-    caso("territorial com areaConstruida 0", ["R04"], dg={"tipoImovel": 1, "areaConstruida": 0},
-         apagar=("tpArquitetonico", "anoConstrutivo")),
+    caso(
+        "territorial correto",
+        [],
+        dg={"tipoImovel": 1},
+        apagar=("tpArquitetonico", "areaConstruida", "anoConstrutivo"),
+    ),
+    caso(
+        "territorial com areaConstruida 0",
+        ["R04"],
+        dg={"tipoImovel": 1, "areaConstruida": 0},
+        apagar=("tpArquitetonico", "anoConstrutivo"),
+    ),
     # --- bairro / temBairro
     caso("bairro com 31 caracteres", ["R10"], end={"bairro": "A" * 31}),
-    caso("temBairro 'false' (texto) e sem bairro", [], dg={"temBairro": "false"}, apagar=("bairro",)),
-    caso("temBairro 'true' (texto) e sem bairro", ["R10"], dg={"temBairro": "true"}, apagar=("bairro",)),
+    caso(
+        "temBairro 'false' (texto) e sem bairro", [], dg={"temBairro": "false"}, apagar=("bairro",)
+    ),
+    caso(
+        "temBairro 'true' (texto) e sem bairro",
+        ["R10"],
+        dg={"temBairro": "true"},
+        apagar=("bairro",),
+    ),
     caso("temBairro false e sem bairro", [], dg={"temBairro": False}, apagar=("bairro",)),
     caso("bairro só com espaços", ["R10"], end={"bairro": "   "}),
     # --- CEP
@@ -74,9 +111,17 @@ CASOS = [
     caso("tipoImovel 4", ["R02"], dg={"tipoImovel": 4}),
     caso("tipo 3 sem BICE", ["R08"], dg={"tipoImovel": 3}),
     # --- dados pessoais nunca podem atrapalhar nem vazar
-    caso("com bloco Titular (CPF fictício)", [], extra={"Titular": {"cpf": "00000000000", "nome": "FULANO FICTICIO"}}),
+    caso(
+        "com bloco Titular (CPF fictício)",
+        [],
+        extra={"Titular": {"cpf": "00000000000", "nome": "FULANO FICTICIO"}},
+    ),
     # --- mapa
-    caso("lote ausente no mapa", ["G03"], dg={"idParcela": "FIC-9999", "inscricaoImobiliaria": "99.01.0001.9999.001"}),
+    caso(
+        "lote ausente no mapa",
+        ["G03"],
+        dg={"idParcela": "FIC-9999", "inscricaoImobiliaria": "99.01.0001.9999.001"},
+    ),
     caso("área 25% maior que o lote", ["G01"], dg={"areaTerreno": 450.0}),
     caso("área 15% maior que o lote (dentro da tolerância)", [], dg={"areaTerreno": 414.0}),
 ]
@@ -85,7 +130,9 @@ CASOS[1] = (CASOS[1][0], {"operacao": "I", "ui": copy.deepcopy(BASE)}, set())
 
 
 def rodar():
-    v.AREAS_MAPA.clear(); v.AREAS_MAPA.update(LOTES); v.LOTES_CARREGADOS[0] = True
+    v.AREAS_MAPA.clear()
+    v.AREAS_MAPA.update(LOTES)
+    v.LOTES_CARREGADOS[0] = True
     erros = 0
     for nome, reg, espera in CASOS:
         try:
@@ -96,8 +143,11 @@ def rodar():
             obtido, vazou = {f"EXCEÇÃO {type(e).__name__}: {e}"}, False
         ok = obtido == espera and not vazou
         erros += not ok
-        print(f"{'✔' if ok else '✘'} {nome:48} esperado={sorted(espera) or '-'} obtido={sorted(obtido) or '-'}"
-              f"{'  VAZOU DADO PESSOAL' if vazou else ''}")
+        print(
+            f"{'✔' if ok else '✘'} {nome:48} esperado={sorted(espera) or '-'}"
+            f" obtido={sorted(obtido) or '-'}"
+            f"{'  VAZOU DADO PESSOAL' if vazou else ''}"
+        )
     print(f"\n{len(CASOS) - erros}/{len(CASOS)} casos corretos")
     return erros
 

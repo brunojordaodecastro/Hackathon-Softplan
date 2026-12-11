@@ -1,77 +1,220 @@
-# Pré-validador Sinter: exemplos para testar regras e LLM
+# Pré-validador Sinter/CIB
+
+Valida a base de imóveis da prefeitura (NDJSON no formato do Sinter) antes do envio e explica
+cada pendência. A decisão é sempre do código e do `regras_sinter_v1_12.json`. A LLM só explica, e
+a resposta dela é conferida em código antes de ir para a tela.
+
+Branch `soft001`. Este README diz o que está pronto, como usar e o que falta
+([Pendências](#pendências)).
+
+## O que está na branch
 
 | Arquivo | O que é |
 |---|---|
-| `dados_demo/imoveis_exemplo.ndjson` | 10 imóveis fictícios no formato do Sinter (1 por linha): 1 certo e 9 com erros comuns. O campo `_caso` descreve o erro e não vai para o Sinter |
-| `regras_sinter_v1_12.json` | Domínios e regras tirados do Manual Operacional v1.12, mais as regras do produto (G, P e D) e uma explicação fixa por regra |
-| `areas_lotes_mapa.json` | Área do lote "no mapa" por `idParcela`. Exemplo com uma entrada só; na base real a área vem do `lotes.geojson` (`--lotes`). Opcional |
-| `validar.py` | `validar_arquivo()` devolve os dados da validação; a linha de comando imprime, grava `prontos_para_envio.ndjson` e, com `--llm`, pede a explicação de cada pendência |
-| `explicacao.py` | Chamada à LLM (configurável) e validação da resposta em código, com fallback para o texto fixo do JSON de regras |
-| `testes/unit/test_sinter.py` | Testes de `validar_arquivo` e da validação da resposta da LLM (sem rede) |
+| `backend/sinter/validar.py` | Regras e `validar_arquivo()`, que devolve os dados da validação. Também roda pela linha de comando |
+| `backend/sinter/explicacao.py` | Chamada à LLM (mesmo Ollama do chatbot) e validação da resposta, com fallback para o texto fixo |
+| `backend/sinter/regras_sinter_v1_12.json` | Domínios e regras do Manual Operacional v1.12, regras do produto (G, P e D) e um texto fixo de explicação por regra |
+| `backend/sinter/rag/rag_campos.json` | Um trecho do manual por campo do CIB. Vai na entrada da LLM |
+| `backend/sinter/rag/baixar_documentos.py` | Baixa os documentos oficiais e gera `rag_chunks.jsonl` (fora do git) |
+| `backend/sinter/areas_lotes_mapa.json` | Exemplo de área por lote, com uma entrada. Na base real a área vem do `lotes.geojson` |
+| `dados_demo/imoveis_exemplo.ndjson` | 10 imóveis simulados: 1 certo e 9 com as falhas do Sinter. O campo `_caso` descreve o erro |
+| `dados_demo/sao_bento/` | 40 imóveis reais de São Bento do Sul, sem titulares, com `lotes.geojson`. Fonte e limitações no `LEIA-ME.txt` |
+| `dados_demo/sao_bento_falhas/` | A mesma base com 6 falhas inseridas e `gabarito.csv` |
+| `testes/unit/test_sinter.py` | Testes do `pytest`, sem rede. Também roda as baterias abaixo |
+| `testes/sinter/` | Baterias do autor do validador: 40 casos de borda, fuzz de falhas combinadas e comparação com gabarito |
 
-Rodar da raiz do repositório (os caminhos são relativos ao próprio validar.py):
+## Como rodar
+
+Da raiz do repositório:
+
 ```bash
-python backend/sinter/validar.py                    # só regras, com dados_demo/imoveis_exemplo.ndjson
-python backend/sinter/validar.py --mostrar-prompt   # mostra o que a LLM recebe
-python backend/sinter/validar.py --llm              # explica cada pendência (resposta validada)
-python -m pytest testes/unit/test_sinter.py
+python -m pytest testes/unit/test_sinter.py          # 44 testes, sem rede
+python backend/sinter/validar.py                     # 10 imóveis simulados
+python backend/sinter/validar.py --arquivo dados_demo/sao_bento/inclusoes.ndjson --lotes dados_demo/sao_bento/lotes.geojson
+python backend/sinter/validar.py --mostrar-prompt    # mostra o que a LLM recebe
+python backend/sinter/validar.py --llm               # explica cada pendência
+python testes/sinter/comparar_gabarito.py dados_demo/sao_bento_falhas
+python testes/sinter/testes_falhas.py 20000          # fuzz maior
 ```
-`--saida` muda onde o NDJSON dos prontos é gravado. Servidor da LLM, por variável de ambiente:
-`LLM_API` (`openai`, padrão, para o llama.cpp; ou `ollama`), `LLM_BASE_URL` (padrão `CHAT_URL` do `.env`) e `LLM_MODEL` (padrão `CHAT_MODEL`). Sem servidor, a explicação sai do texto fixo.
 
-## Uso como biblioteca (para a API, o mapa e o chat)
+Resultados esperados:
+
+- Simulados: 1 de 10 prontos.
+- Base real: 40 de 40 prontos, com 3 alertas de área G01 (`01.17.0021.0470`, `01.06.0003.1285` e
+  `01.17.0070.0225`).
+- Gabarito: 6 de 6.
+- Casos de borda: 40 de 40.
+- Fuzz: 88 de 88 falhas isoladas, todas as combinações e 9 de 9 arquivos ruins.
+
+A linha de comando grava `prontos_para_envio.ndjson` no diretório atual (`--saida` muda o
+caminho). O arquivo está no `.gitignore`.
+
+## Uso pela API
+
 ```python
 from backend.sinter import validar
 
-areas = validar.carregar_lotes("dados_demo/sao_bento/lotes.geojson")   # lote -> m²; None desliga G01/G03
-r = validar.validar_arquivo(conteudo_do_upload, areas)                  # texto ou bytes do NDJSON; sem estado, sem I/O
-r["percentual"], r["por_regra"], r["registros_prontos"]                 # painel e exportação
-for im in r["imoveis"]:        # im["status"]: pronto | alerta | pendente | invalido  -> cor do lote no mapa
-    for p in im["pendencias"]:  # p["id"], regra, campo, problema, quem_corrige, impede_cib, explicacao
-        entrada = validar.montar_entrada_llm(im["inscricao"], im["contexto"], p)   # o que a LLM recebe
-        texto = validar.explicar_seguro(entrada)                        # {para_servidor, para_cidadao, documento_sugerido, origem, motivos_rejeicao}
-```
-- `status`: `pronto` (sem pendência), `alerta` (só avisos como G01; pode ir no NDJSON), `pendente` (impede o CIB), `invalido` (linha que não é JSON).
-- `origem` é `llm` (resposta passou na validação) ou `regra` (texto fixo). Mostrar na tela que o texto é gerado por IA quando for `llm`.
-- `validar_arquivo` não guarda a base: quem chama decide quanto tempo manter o resultado e deve apagá-lo depois.
-- `registros_prontos` já sai sem os blocos `Titular`/`ITBI`.
+# lote -> m²; sem isso (None), as regras G01 e G03 não rodam
+areas = validar.carregar_lotes("dados_demo/sao_bento/lotes.geojson")
 
-## O que a validação da resposta da LLM rejeita
-Estrutura fora de `para_servidor`/`para_cidadao`/`documento_sugerido`, texto longo demais, número que não está na entrada (na regra geográfica G, só os de `problema` e `valor`), lei, decreto, prazo ou multa que não aparece nos textos recebidos, veredito ("está correto", "pode ignorar") e valor sugerido para preencher. Nesses casos, e se a LLM cair, a explicação vem do JSON de regras. Não valida idioma nem qualidade do texto.
+# texto ou bytes do NDJSON; não imprime, não grava e não guarda estado
+r = validar.validar_arquivo(conteudo_do_upload, areas)
 
-## Regras de dados aplicadas
-- Os blocos `Titular` e `ITBI` (CPF e nome) existem no payload do Sinter, mas são opcionais. O validador ignora esses blocos, e eles nunca vão para a tela nem para a LLM.
-- O payload do Sinter não tem geometria. O vínculo com o mapa é feito por `idParcela` ou `inscricaoImobiliaria`.
-- `tipoLogradouro`: validado por faixa, 1 a 311, conforme a tabela da documentação web atual (não o PDF v1.12).
+r["percentual"], r["por_regra"]  # painel
+r["registros_prontos"]  # exportação, já sem Titular/ITBI
+for im in r["imoveis"]:
+    # im["status"] define a cor do lote no mapa
+    for p in im["pendencias"]:
+        entrada = validar.montar_entrada_llm(im["inscricao"], im["contexto"], p)
+        texto = validar.explicar_seguro(entrada)
+```
 
-## Base de consulta (RAG)
-- `backend/sinter/rag/rag_campos.json`: um trecho por campo do CIB (tipo, tamanho, regra e domínio), transcrito do Manual v1.12. Já é anexado ao prompt da LLM. **Confira com o PDF original antes da apresentação.**
-- `backend/sinter/rag/baixar_documentos.py`: baixa na sua máquina os 12 documentos oficiais (manual, FAQ, comunicados, roteiro técnico, CNM, decreto, LC 214, TCE-SC) e gera `rag_chunks.jsonl` na mesma pasta (fora do git). Quando esse arquivo existir, o `validar.py` também anexa trechos dos documentos completos.
-  `pip install requests pypdf beautifulsoup4 && python backend/sinter/rag/baixar_documentos.py`
-- Ficam de fora: a documentação web do Sinter (montada por JavaScript, salvar à mão) e a IN RFB 2.275/2025 (baixar pelo site de normas da Receita).
+### Resultado de `validar_arquivo`
 
-## Base real de São Bento do Sul
-```
-python backend/sinter/validar.py --arquivo dados_demo/sao_bento/inclusoes.ndjson --lotes dados_demo/sao_bento/lotes.geojson
-```
-40 imóveis reais (prefeitura, extraídos em 11/12/2026, sem titulares). Resultado esperado: 40/40 podem ser enviados e 3 alertas de área (cadastro × mapa).
+| Chave | Conteúdo |
+|---|---|
+| `total`, `prontos`, `com_alerta`, `percentual` | Contagens. `prontos` inclui os imóveis só com alerta |
+| `por_regra` | Quantas pendências por regra, por exemplo `{"G01": 3}`. Linha que não é JSON conta como `JSON` |
+| `avisos` | Avisos do arquivo, por exemplo leitura em latin-1 |
+| `imoveis` | Um item por linha não vazia (ver abaixo) |
+| `registros_prontos` | Registros que podem ir no NDJSON de envio, sem Titular/ITBI e sem chaves `_` |
+| `manual` | Versão do manual das regras |
 
-## Teste com gabarito (base com falhas inseridas)
-```
-python backend/sinter/comparar_gabarito.py dados_demo/sao_bento_falhas
-```
-6 falhas inseridas (CEP ausente, CEP com formato errado, bairro ausente, área construída em terreno, predial sem área construída, lote sem polígono). Resultado: 6/6, mais 3 alertas de área que já existem na base original.
+Cada imóvel tem:
 
-## Testes com dados fictícios
-```
-python backend/sinter/testes_ficticios.py
-```
-40 casos de borda inventados (texto vindo de planilha, NaN do pandas, CEP com hífen, bairro longo, área zero, lote fora do mapa, bloco Titular...). Tem que dar 40/40 antes de qualquer commit no validador.
+- `id` (`L<linha>`), `linha` e `inscricao`.
+- `status`, que pode ser:
+  - `pronto`: sem pendência.
+  - `alerta`: só avisos, como a G01. Pode ser enviado.
+  - `pendente`: impede o CIB.
+  - `invalido`: a linha não é JSON. O erro fica em `erro_json`.
+- `impede_cib`.
+- `caso`, que só aparece nos simulados.
+- `contexto`, com os campos que podem ir para a LLM.
+- `pendencias`.
 
-## Testes de falhas combinadas (fuzz)
-```
-python backend/sinter/testes_falhas.py 20000
-```
-88 falhas isoladas, 20.000 imóveis com 1 a 5 falhas sorteadas e 9 arquivos ruins (vazio, BOM, CRLF, JSON quebrado, latin-1...). O esperado de cada imóvel é a soma das regras das falhas sorteadas.
+Cada pendência tem:
 
-Cada pendência já sai com `explicacao` (para_servidor, para_cidadao, documento_sugerido) vinda do JSON de regras. A LLM é opcional.
+- `id`, no formato `L<linha>:<regra>:<campo>`.
+- `regra`, `campo`, `problema` e `valor`.
+- `quem_corrige`: `servidor`, `cidadao` ou `servidor_ou_cidadao`.
+- `impede_cib`.
+- `explicacao`: o texto fixo, com `para_servidor`, `para_cidadao` e `documento_sugerido`.
+
+O vínculo com o mapa usa `chave_lote()`. A chave é o `idParcela`, ou a inscrição sem o sufixo da
+unidade (`01.02.0018.0545.001` vira `01.02.0018.0545`). No `lotes.geojson`, ela é a propriedade
+`geolot`.
+
+### Explicação da LLM
+
+`explicar_seguro(entrada)` devolve `para_servidor`, `para_cidadao`, `documento_sugerido`,
+`origem` e `motivos_rejeicao`. A `origem` é `llm` quando a resposta passou na validação, e
+`regra` quando o texto veio do JSON de regras. Quando a origem for `llm`, a tela deve mostrar que
+o texto foi gerado por IA.
+
+A validação rejeita a resposta da LLM quando acontece qualquer um destes casos:
+
+- faltam as 3 chaves ou o texto passa do tamanho máximo;
+- aparece um número que não está na entrada (na regra G, só valem os de `problema` e `valor`);
+- aparece lei, decreto, prazo ou multa que não está nos textos recebidos;
+- a resposta dá um veredito, como "está correto" ou "pode ignorar";
+- a resposta sugere um valor para preencher.
+
+Quando a resposta é rejeitada, ou a LLM está fora do ar, o texto vem do JSON de regras. A função
+nunca levanta erro.
+
+A LLM usa o mesmo Ollama do chatbot, com as variáveis do `.env.example`: `OLLAMA_URL`,
+`CHAT_MODEL`, `CHAT_NUM_CTX` e `CHAT_MAX_TOKENS`. A temperatura fica fixa em 0. Outras
+variáveis:
+
+- `LLM_API=openai` troca para um servidor compatível com a API da OpenAI (llama.cpp).
+- `LLM_BASE_URL`, `LLM_MODEL` e `LLM_TIMEOUT_S` sobrescrevem a URL, o modelo e o timeout.
+
+Para usar outro cliente, como o `ClienteOllama` da main, passe `chamar=função`.
+
+## Regras de dados
+
+- Os blocos `Titular` e `ITBI` são descartados na leitura. Não vão para a tela, para a LLM nem
+  para a exportação.
+- O `contexto` enviado à LLM é uma lista fixa: `tipoImovel`, `tpArquitetonico`,
+  `destinacaoImovel`, `areaTerreno`, `areaConstruida` e `temBairro`.
+- `validar_arquivo` não guarda nada. Quem chama decide por quanto tempo mantém o resultado e
+  precisa apagá-lo depois.
+- A base de São Bento é dado público, extraído em 11/12/2026 do MapServer da prefeitura, sem
+  titulares. Fonte, recorte e limitações estão em `dados_demo/sao_bento/LEIA-ME.txt`.
+
+## Pendências
+
+### Integração com a API e o frontend (main)
+
+1. **Rotas.** Nenhuma rota do validador existe. O `backend/api/app.py` da main tem `health`,
+   `models`, `chat` e `documents`. Faltam:
+   - `POST /api/validacao` (upload);
+   - `GET /api/validacao/resumo`;
+   - `POST /api/explicar`;
+   - a rota do mapa;
+   - `GET /api/exportar`.
+
+   As funções acima já entregam os dados de cada uma.
+2. **Contrato do mapa.** O `api.js` espera `/api/locations` com pontos
+   `{id, name, lat, lng, description, source}`. O validador precisa de polígonos coloridos por
+   `status`. Falta decidir entre uma rota nova (por exemplo, GeoJSON dos lotes com `status` em
+   `properties`) e mudar o contrato de `/api/locations`.
+3. **Estado entre chamadas.** O resumo, a explicação e a exportação dependem do resultado do
+   upload. Falta definir onde guardá-lo durante a sessão e quando apagá-lo.
+4. **Chatbot.** O `/api/chat` da main responde sobre documentos do Neo4j e não recebe pendência.
+   Para explicar uma pendência, a rota chama `explicar_seguro`. Se o chat também for responder
+   sobre pendências, falta decidir como passar a pendência para ele.
+5. **Frontend.** A aba `frontend/src/Validacao.jsx` não existe. Ela deve ter:
+   - upload;
+   - painel;
+   - lista de pendências;
+   - mapa em polígonos;
+   - explicação;
+   - exportar;
+   - a tela simulada do protocolo do cidadão.
+6. **Upload em CSV com de-para.** Não está implementado. `validar_arquivo` só lê NDJSON. O
+   `dados_demo/sao_bento/imoveis.csv` serve de exemplo.
+7. **Merge com a main.** A `soft001` saiu da main em `9cef1f0` e não tem a main atual
+   (`bedbe6e`). A simulação de merge com a `bedbe6e` não tem conflitos. Na árvore mesclada,
+   passam o `ruff check`, o `ruff format --check` (ruff 0.17.7), o
+   `testes/unit/test_docstrings.py` e o `testes/unit/test_sinter.py`. O resto da suíte da main
+   (Neo4j, chatbot, API) não foi rodado.
+
+### Validador e conteúdo
+
+8. **LLM com servidor real.** A chamada não foi testada com um Ollama no ar. Os testes usam
+   respostas simuladas, e sem servidor tudo cai no texto fixo. O modelo padrão (OLMoE-1B-7B) é
+   pequeno, então a taxa de rejeição pode ser alta. Para medir, rode `--llm` com o Ollama no ar.
+9. **Limites da validação da resposta.** A validação é por regex. Ela não avalia idioma nem a
+   qualidade do texto.
+10. **Trechos dos documentos.** `trechos_documentos` é uma busca por palavra no
+    `rag_chunks.jsonl`. Ela traz quase sempre as páginas 7 e 8 do manual, com cabeçalho. Sem o
+    arquivo, a lista vem vazia, e a explicação continua com o `trecho_oficial`. A busca do Neo4j
+    da main pode substituir essa busca.
+11. **Conferências contra o manual.**
+    - O `rag_campos.json` foi transcrito à mão. Confira com o PDF antes da apresentação.
+    - O `tipoLogradouro` é validado pela faixa de 1 a 311, conforme a documentação web atual. A
+      faixa não foi conferida nesta branch.
+12. **Gabarito dos 40 documentos do colaborador.** Ainda não foi recebido. Os testes usam a base
+    de São Bento e o gabarito de 6 falhas. Quando chegar, entra como mais um teste em
+    `test_sinter.py`.
+13. **Envio.** A exportação gera o NDJSON dos prontos. Ainda não foram feitos:
+    - a divisão em lotes de até 200 UIs;
+    - o ZIP para envio por arquivo;
+    - a transmissão, que na demo é simulada.
+14. **Dependências do `baixar_documentos.py`.** Ele usa `requests`, `pypdf` e `beautifulsoup4`,
+    que não estão no `pyproject.toml`. Só servem para gerar o `rag_chunks.jsonl`. O validador
+    usa só a biblioteca padrão e o `httpx`, que já está no projeto.
+
+### Mudanças em relação ao validador original
+
+- O `validar.py` virou biblioteca. Antes, o bloco principal lia, validava e imprimia, e a área dos
+  lotes vinha de variáveis globais. Agora `checar()` recebe `areas_lotes` e a linha de comando é
+  uma `main()` fina. A saída da linha de comando e das baterias ficou idêntica byte a byte.
+- O NDJSON exportado sai sem os blocos Titular/ITBI. Antes, eles eram copiados se viessem no
+  arquivo.
+- A chamada à LLM passou do `requests` para o `httpx` e usa o Ollama e as variáveis do chatbot.
+- `testes_ficticios.py`, `testes_falhas.py` e `comparar_gabarito.py` foram de `backend/sinter/`
+  para `testes/sinter/`.
+- O código passou a seguir o padrão da main: docstrings NumPy, anotações de tipo e `ruff`.
