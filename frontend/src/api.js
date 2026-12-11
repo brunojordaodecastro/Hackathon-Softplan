@@ -71,12 +71,38 @@ export const sendChat = (payload) => enviarJson('/api/chat', 'POST', payload)
 
 // ---------- Pré-validador Sinter ----------
 
-export const importarSinter = ({ cadastro, lotes, referencia }) => {
-  const form = new FormData()
-  form.append('cadastro', cadastro)
-  form.append('lotes', lotes)
-  if (referencia) form.append('referencia', referencia)
-  return request('/api/importacoes', { method: 'POST', body: form })
+const SEM_BACKEND = 'Não foi possível falar com o backend. Confira se ele está rodando na porta 8000.'
+
+// FastAPI devolve { detail: "texto" } ou, em erros de validação, { detail: [{ msg }] }.
+const detalheDe = (corpo, status) => {
+  const d = corpo?.detail
+  if (typeof d === 'string') return d
+  if (Array.isArray(d)) return d.map((x) => x.msg).join('; ')
+  return `Erro ${status}`
+}
+
+// XMLHttpRequest em vez de fetch para acompanhar o progresso do envio.
+// onProgresso recebe { fase: 'envio', valor: 0..1 } e depois { fase: 'validacao' }.
+export function importarSinter({ cadastro, lotes, referencia }, onProgresso) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData()
+    form.append('cadastro', cadastro)
+    form.append('lotes', lotes)
+    if (referencia) form.append('referencia', referencia)
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', '/api/importacoes')
+    xhr.responseType = 'json'
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgresso?.({ fase: 'envio', valor: e.loaded / e.total })
+    }
+    xhr.upload.onload = () => onProgresso?.({ fase: 'validacao' })
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response)
+      else reject(new Error(detalheDe(xhr.response, xhr.status)))
+    }
+    xhr.onerror = () => reject(new Error(SEM_BACKEND))
+    xhr.send(form)
+  })
 }
 
 export const listarImoveis = (importacaoId) =>
