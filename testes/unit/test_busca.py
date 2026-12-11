@@ -1,4 +1,5 @@
 """Testes unitarios da busca: RRF, escape Lucene, cliente de rerank e cascata."""
+
 import json
 
 import httpx
@@ -37,13 +38,17 @@ def test_rrf_k_invalido():
 
 # --------------------------------------------------------------- escape Lucene
 
-@pytest.mark.parametrize("entrada, esperado", [
-    ("Qual é o banco?", r"qual é o banco\?"),
-    ('"frase" AND (x OR y)', r"\"frase\" and \(x or y\)"),
-    ("a:b/c-d+e", r"a\:b\/c\-d\+e"),
-    ("  muitos   espaços \n", "muitos espaços"),
-    ("   ", ""),
-])
+
+@pytest.mark.parametrize(
+    "entrada, esperado",
+    [
+        ("Qual é o banco?", r"qual é o banco\?"),
+        ('"frase" AND (x OR y)', r"\"frase\" and \(x or y\)"),
+        ("a:b/c-d+e", r"a\:b\/c\-d\+e"),
+        ("  muitos   espaços \n", "muitos espaços"),
+        ("   ", ""),
+    ],
+)
 def test_escapar_lucene(entrada, esperado):
     assert escapar_lucene(entrada) == esperado
 
@@ -62,6 +67,7 @@ def test_busca_rejeita_k_invalido(k):
 
 # ------------------------------------------------------------- cliente rerank
 
+
 def cliente(responder):
     return httpx.Client(transport=httpx.MockTransport(responder))
 
@@ -71,10 +77,19 @@ def test_rerank_envia_query_e_ordena_por_nota():
         corpo = json.loads(req.content)
         assert req.url.path == "/v1/rerank"
         assert corpo == {"query": "pergunta", "documents": ["a", "b", "c"], "top_n": 2}
-        return httpx.Response(200, json={"results": [
-            {"index": 0, "relevance_score": 0.1}, {"index": 2, "relevance_score": 0.9}]})
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"index": 0, "relevance_score": 0.1},
+                    {"index": 2, "relevance_score": 0.9},
+                ]
+            },
+        )
 
-    r = ClienteRerank("http://x", "t", cliente=cliente(responder)).reranquear("pergunta", ["a", "b", "c"], 2)
+    r = ClienteRerank("http://x", "t", cliente=cliente(responder)).reranquear(
+        "pergunta", ["a", "b", "c"], 2
+    )
     assert r == [(2, 0.9), (0, 0.1)]
 
 
@@ -83,7 +98,9 @@ def test_rerank_top_n_maior_que_documentos_e_limitado():
         assert json.loads(req.content)["top_n"] == 1
         return httpx.Response(200, json={"results": [{"index": 0, "relevance_score": 0.5}]})
 
-    assert ClienteRerank("http://x", "t", cliente=cliente(responder)).reranquear("p", ["a"], 50) == [(0, 0.5)]
+    assert ClienteRerank("http://x", "t", cliente=cliente(responder)).reranquear(
+        "p", ["a"], 50
+    ) == [(0, 0.5)]
 
 
 def test_rerank_sem_documentos_nao_chama_servidor():
@@ -93,24 +110,33 @@ def test_rerank_sem_documentos_nao_chama_servidor():
     assert ClienteRerank("http://x", "t", cliente=cliente(responder)).reranquear("p", []) == []
 
 
-@pytest.mark.parametrize("resultados", [
-    [{"index": 5, "relevance_score": 0.5}],
-    [{"index": 0, "relevance_score": 0.5}, {"index": 0, "relevance_score": 0.4}],
-])
+@pytest.mark.parametrize(
+    "resultados",
+    [
+        [{"index": 5, "relevance_score": 0.5}],
+        [{"index": 0, "relevance_score": 0.5}, {"index": 0, "relevance_score": 0.4}],
+    ],
+)
 def test_rerank_rejeita_indices_invalidos(resultados):
     resp = httpx.Response(200, json={"results": resultados})
     with pytest.raises(ErroRerank, match="indices invalidos"):
-        ClienteRerank("http://x", "t", cliente=cliente(lambda req: resp)).reranquear("p", ["a", "b"])
+        ClienteRerank("http://x", "t", cliente=cliente(lambda req: resp)).reranquear(
+            "p", ["a", "b"]
+        )
 
 
 def test_rerank_erro_http():
     with pytest.raises(ErroRerank, match="Falha no reranker"):
-        ClienteRerank("http://x", "t", cliente=cliente(lambda req: httpx.Response(500))).reranquear("p", ["a"])
+        ClienteRerank("http://x", "t", cliente=cliente(lambda req: httpx.Response(500))).reranquear(
+            "p", ["a"]
+        )
 
 
 def test_rerank_online_trata_503_e_conexao_recusada():
     assert ClienteRerank("http://x", "t", cliente=cliente(lambda req: httpx.Response(200))).online()
-    assert not ClienteRerank("http://x", "t", cliente=cliente(lambda req: httpx.Response(503))).online()
+    assert not ClienteRerank(
+        "http://x", "t", cliente=cliente(lambda req: httpx.Response(503))
+    ).online()
 
     def recusar(req):
         raise httpx.ConnectError("recusado")
@@ -119,6 +145,7 @@ def test_rerank_online_trata_503_e_conexao_recusada():
 
 
 # ------------------------------------------------------------------- config
+
 
 def test_config_exige_cascata_decrescente():
     with pytest.raises(ValueError, match="top_final <= top_rapido <= candidatos"):
@@ -134,6 +161,7 @@ def test_config_padrao_e_100_20_10():
 
 # ------------------------------------------------------------- servico (cascata)
 
+
 def chunk(i, score=0.0):
     return ChunkEncontrado(f"d:{i}", "d", "doc.md", i, f"texto {i}", 10, score)
 
@@ -141,7 +169,7 @@ def chunk(i, score=0.0):
 class BuscadorFalso:
     def __init__(self, vetoriais, textuais, total=None):
         self.vetoriais, self.textuais = vetoriais, textuais
-        self.total = len(set(c.id for c in vetoriais + textuais)) if total is None else total
+        self.total = len({c.id for c in vetoriais + textuais}) if total is None else total
         self.k_pedido = {}
         self.consultas_textuais = []
 
@@ -185,13 +213,24 @@ class RerankFalso:
         if self.falhar:
             raise RuntimeError("timeout")
         self.recebidos.append(list(documentos))
-        pares = sorted(((i, float(d.split()[-1])) for i, d in enumerate(documentos)),
-                       key=lambda p: p[1], reverse=True)
+        pares = sorted(
+            ((i, float(d.split()[-1])) for i, d in enumerate(documentos)),
+            key=lambda p: p[1],
+            reverse=True,
+        )
         return pares[:top_n]
 
 
-def montar(vetoriais, textuais, emb=None, rapido=None, denso=None, total=None,
-           config=ConfigBusca(candidatos=100, top_rapido=20, top_final=10)):
+def montar(
+    vetoriais,
+    textuais,
+    emb=None,
+    rapido=None,
+    denso=None,
+    total=None,
+    config=None,
+):
+    config = config or ConfigBusca(candidatos=100, top_rapido=20, top_final=10)
     emb = emb or EmbeddingFalso()
     rapido = rapido or RerankFalso("rapido")
     denso = denso or RerankFalso("denso")
@@ -249,7 +288,9 @@ def test_menos_chunks_que_o_limite():
 
 
 def test_embedding_fora_do_ar_usa_so_bm25():
-    servico, buscador, *_ = montar([chunk(1)], [chunk(2), chunk(3)], emb=EmbeddingFalso(online=False))
+    servico, buscador, *_ = montar(
+        [chunk(1)], [chunk(2), chunk(3)], emb=EmbeddingFalso(online=False)
+    )
     r = servico.buscar("p")
     assert "vetorial" not in buscador.k_pedido
     assert "vetorial" not in r.etapas and "embedding fora do ar" in r.avisos[0]
@@ -280,8 +321,12 @@ def test_denso_falha_mantem_ordem_do_rapido():
 
 def test_dois_rerankers_fora_usa_ordem_do_rrf():
     vet = [chunk(i) for i in range(30)]
-    servico, *_ = montar(vet, [], rapido=RerankFalso("rapido", online=False),
-                         denso=RerankFalso("denso", online=False))
+    servico, *_ = montar(
+        vet,
+        [],
+        rapido=RerankFalso("rapido", online=False),
+        denso=RerankFalso("denso", online=False),
+    )
     r = servico.buscar("p")
     assert [c.indice for c in r.chunks] == list(range(10))
     assert len(r.avisos) == 2

@@ -1,4 +1,5 @@
 """Modelos de dados compartilhados entre a ingestao e a persistencia."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

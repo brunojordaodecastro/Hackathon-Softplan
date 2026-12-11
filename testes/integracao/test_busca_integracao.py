@@ -4,6 +4,7 @@ Os chunks de teste sao curtos (uma frase) para o rerank 8B em CPU nao
 levar minutos. A busca e feita com cascata reduzida (30 -> 6 -> 3); o
 tamanho de producao (100 -> 20 -> 10) e coberto pelos testes unitarios.
 """
+
 import uuid
 
 import pytest
@@ -42,7 +43,9 @@ def rerankers_online(config_busca):
 
 
 @pytest.fixture(scope="module")
-def documentos_fatos(tmp_path_factory, tokenizador, cliente_embedding, driver, config_neo4j, llama_embedding):
+def documentos_fatos(
+    tmp_path_factory, tokenizador, cliente_embedding, driver, config_neo4j, llama_embedding
+):
     """Ingere um arquivo por fato e remove tudo ao final."""
     pasta = tmp_path_factory.mktemp(f"busca-{uuid.uuid4().hex[:8]}")
     repo = RepositorioDocumentos(driver, database=config_neo4j.database)
@@ -57,7 +60,9 @@ def documentos_fatos(tmp_path_factory, tokenizador, cliente_embedding, driver, c
         repo.remover(caminho=arquivo.resolve().as_posix())
 
 
-def test_search_vetorial_e_textual_no_neo4j(driver, config_neo4j, cliente_embedding, documentos_fatos):
+def test_search_vetorial_e_textual_no_neo4j(
+    driver, config_neo4j, cliente_embedding, documentos_fatos
+):
     buscador = BuscadorChunks(driver, database=config_neo4j.database)
     vetor = cliente_embedding.gerar(["Qual banco de dados guarda os vetores?"])[0]
 
@@ -73,12 +78,16 @@ def test_search_vetorial_e_textual_no_neo4j(driver, config_neo4j, cliente_embedd
     assert txt_teste[0].documento_nome == "bm25.md"
 
 
-@pytest.mark.parametrize("pergunta, esperado", [
-    ("Qual banco de dados guarda os vetores do projeto?", "neo4j"),
-    ("Em que porta roda o servidor de embedding?", "porta"),
-])
-def test_busca_completa_com_os_dois_rerankers(driver, config_neo4j, config_busca, rerankers_online,
-                                               documentos_fatos, pergunta, esperado):
+@pytest.mark.parametrize(
+    "pergunta, esperado",
+    [
+        ("Qual banco de dados guarda os vetores do projeto?", "neo4j"),
+        ("Em que porta roda o servidor de embedding?", "porta"),
+    ],
+)
+def test_busca_completa_com_os_dois_rerankers(
+    driver, config_neo4j, config_busca, rerankers_online, documentos_fatos, pergunta, esperado
+):
     servico = criar_servico_busca(driver, config_busca, database=config_neo4j.database)
 
     r = servico.buscar(pergunta)
@@ -93,8 +102,9 @@ def test_busca_completa_com_os_dois_rerankers(driver, config_neo4j, config_busca
     assert {"vetorial", "bm25", "rerank_rapido", "rerank_denso"} <= set(r.tempos_s)
 
 
-def test_busca_degrada_quando_reranker_denso_esta_fora(driver, config_neo4j, config_busca,
-                                                        rerankers_online, documentos_fatos):
+def test_busca_degrada_quando_reranker_denso_esta_fora(
+    driver, config_neo4j, config_busca, rerankers_online, documentos_fatos
+):
     config = ConfigBusca(**{**config_busca.__dict__, "rerank_denso_url": "http://127.0.0.1:1"})
     servico = criar_servico_busca(driver, config, database=config_neo4j.database)
 

@@ -1,0 +1,48 @@
+[project]
+name = "projeto"
+version = "0.1.0"
+description = "Base de conhecimento: ingestao de documentos, chat e mapa"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.167.0",
+    "uvicorn[standard]==0.56.0",
+    "crewai==1.15.51",
+    "pandas==3.1.2",
+    "numpy==2.5.5",
+    "pydantic==2.12.5",
+    "python-dotenv",
+    "neo4j==6.4.1",
+    "httpx==0.28.1",
+    "huggingface-hub",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+]
+
+[tool.uv]
+# Aplicacao, nao um pacote distribuivel: uv gerencia so o ambiente.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "dependencias", "frontend"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "C4", "D", "ANN"]
+ignore = [
+    "D203",  # conflita com D211
+    "D213",  # conflita com D212
+    "N818",  # excecoes do dominio usam prefixo "Erro" (ErroEmbedding, ErroRerank, ...)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"testes/**" = ["D", "ANN"]
+"**/__init__.py" = ["D104"]
+"testes/_*.py" = ["D", "ANN", "E501", "B007"]  # sondas descartaveis

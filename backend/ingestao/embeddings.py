@@ -1,4 +1,5 @@
 """Cliente do endpoint ``/v1/embeddings`` do ``llama-server``."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -92,7 +93,7 @@ class ClienteEmbedding:
             raise ValueError("Textos vazios nao podem ser vetorizados")
         vetores: list[list[float]] = []
         for inicio in range(0, len(textos), self._tamanho_lote):
-            vetores.extend(self._gerar_lote(list(textos[inicio:inicio + self._tamanho_lote])))
+            vetores.extend(self._gerar_lote(list(textos[inicio : inicio + self._tamanho_lote])))
         return vetores
 
     def _gerar_lote(self, lote: list[str]) -> list[list[float]]:

@@ -1,4 +1,5 @@
 """Testes unitarios do chunker por tokens."""
+
 import pytest
 
 from backend.ingestao.chunker import dividir_em_chunks
@@ -37,7 +38,7 @@ def test_offsets_em_bytes_sao_contiguos():
     texto = "olá mundo " * 30
     trechos = dividir_em_chunks(texto, tokens_por_caractere(texto), tokens_por_chunk=50)
     assert trechos[0].inicio_byte == 0
-    for anterior, atual in zip(trechos, trechos[1:]):
+    for anterior, atual in zip(trechos, trechos[1:], strict=False):
         assert anterior.fim_byte == atual.inicio_byte
     assert trechos[-1].fim_byte == len(texto.encode("utf-8"))
 

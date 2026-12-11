@@ -1,4 +1,5 @@
 """Cliente do endpoint ``/v1/rerank`` do ``llama-server``."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -30,8 +31,9 @@ class ClienteRerank:
         informado.
     """
 
-    def __init__(self, url: str, nome: str, cliente: httpx.Client | None = None,
-                 timeout_s: float = 1800.0) -> None:
+    def __init__(
+        self, url: str, nome: str, cliente: httpx.Client | None = None, timeout_s: float = 1800.0
+    ) -> None:
         self._url = url.rstrip("/")
         self.nome = nome
         self._cliente = cliente or httpx.Client(timeout=timeout_s)
@@ -60,8 +62,9 @@ class ClienteRerank:
         except httpx.HTTPError:
             return False
 
-    def reranquear(self, pergunta: str, documentos: Sequence[str],
-                   top_n: int | None = None) -> list[tuple[int, float]]:
+    def reranquear(
+        self, pergunta: str, documentos: Sequence[str], top_n: int | None = None
+    ) -> list[tuple[int, float]]:
         """Ordena documentos pela relevancia em relacao a pergunta.
 
         Parameters

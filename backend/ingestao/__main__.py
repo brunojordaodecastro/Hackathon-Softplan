@@ -5,6 +5,7 @@ Uso (a partir da raiz do projeto)::
     python -m backend.ingestao documentos
     python -m backend.ingestao documentos/manual.md --forcar
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,7 +36,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     int
         Codigo de saida: 0 se nenhum arquivo falhou, 1 caso contrario.
     """
-    parser = argparse.ArgumentParser(prog="python -m backend.ingestao", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="python -m backend.ingestao", description=__doc__.splitlines()[0]
+    )
     parser.add_argument("alvo", type=Path, help="arquivo .txt/.md ou pasta com documentos")
     parser.add_argument("--forcar", action="store_true", help="reprocessa arquivos ja ingeridos")
     parser.add_argument("--sem-subpastas", action="store_true", help="nao percorre subpastas")
@@ -51,8 +54,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         criar_esquema(driver, config.embedding_dim, database=config_neo4j.database)
         pipeline = PipelineIngestao(
             TokenizadorLlama(config.embedding_url, timeout_s=config.timeout_s),
-            ClienteEmbedding(config.embedding_url, config.embedding_dim,
-                             config.lote_embedding, timeout_s=config.timeout_s),
+            ClienteEmbedding(
+                config.embedding_url,
+                config.embedding_dim,
+                config.lote_embedding,
+                timeout_s=config.timeout_s,
+            ),
             RepositorioDocumentos(driver, database=config_neo4j.database),
             config.tokens_por_chunk,
         )
@@ -62,7 +69,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             try:
                 resultados = [pipeline.ingerir_arquivo(args.alvo, args.forcar)]
             except Exception as erro:  # noqa: BLE001
-                resultados = [ResultadoIngestao(str(args.alvo), "erro", erro=f"{type(erro).__name__}: {erro}")]
+                resultados = [
+                    ResultadoIngestao(str(args.alvo), "erro", erro=f"{type(erro).__name__}: {erro}")
+                ]
 
     for r in resultados:
         detalhe = r.erro if r.erro else f"{r.n_tokens} tokens, {r.n_chunks} chunks"

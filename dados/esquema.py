@@ -13,6 +13,7 @@ Indices criados:
 * ``chunk_embedding``: indice vetorial (HNSW, cosseno) em ``Chunk.embedding``.
 * ``chunk_texto``: indice full-text (Lucene, ranking BM25) em ``Chunk.texto``.
 """
+
 from __future__ import annotations
 
 from neo4j import Driver
@@ -25,12 +26,9 @@ DIMENSAO_MAXIMA = 4096
 """Maior dimensao aceita pelo indice vetorial do Neo4j."""
 
 _COMANDOS_ESQUEMA = (
-    "CREATE CONSTRAINT documento_id IF NOT EXISTS "
-    "FOR (d:Documento) REQUIRE d.id IS UNIQUE",
-    "CREATE CONSTRAINT chunk_id IF NOT EXISTS "
-    "FOR (c:Chunk) REQUIRE c.id IS UNIQUE",
-    "CREATE INDEX documento_caminho IF NOT EXISTS "
-    "FOR (d:Documento) ON (d.caminho)",
+    "CREATE CONSTRAINT documento_id IF NOT EXISTS FOR (d:Documento) REQUIRE d.id IS UNIQUE",
+    "CREATE CONSTRAINT chunk_id IF NOT EXISTS FOR (c:Chunk) REQUIRE c.id IS UNIQUE",
+    "CREATE INDEX documento_caminho IF NOT EXISTS FOR (d:Documento) ON (d.caminho)",
     "CREATE VECTOR INDEX chunk_embedding IF NOT EXISTS "
     "FOR (c:Chunk) ON (c.embedding) "
     "OPTIONS {indexConfig: {`vector.dimensions`: $dimensao, "
@@ -92,7 +90,9 @@ def criar_esquema(
     parametros = {"dimensao": dimensao, "analisador": analisador}
     for comando in _COMANDOS_ESQUEMA:
         driver.execute_query(comando, parameters_=parametros, database_=database)
-    driver.execute_query("CALL db.awaitIndexes($t)", parameters_={"t": timeout_s}, database_=database)
+    driver.execute_query(
+        "CALL db.awaitIndexes($t)", parameters_={"t": timeout_s}, database_=database
+    )
 
     atual = dimensao_indice_vetorial(driver, database=database)
     if atual != dimensao:

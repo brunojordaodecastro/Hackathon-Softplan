@@ -3,6 +3,7 @@
 Os testes offline rodam sempre. Os marcados com `instalacao` usam a internet.
 O instalador e copiado para uma pasta temporaria, entao o projeto real nunca e alterado.
 """
+
 import json
 import re
 import shutil
@@ -21,8 +22,12 @@ pytestmark = pytest.mark.skipif(POWERSHELL is None, reason="PowerShell indisponi
 def ps(args, cwd=None, timeout=120):
     return subprocess.run(
         [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", *args],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=cwd, timeout=timeout,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=cwd,
+        timeout=timeout,
     )
 
 
@@ -41,10 +46,18 @@ def modelos():
 
 # ---------- estrutura ----------
 
-@pytest.mark.parametrize("arquivo", [
-    "dependencias/install.ps1", "dependencias/start.ps1", "dependencias/models.json",
-    "dependencias/requirements.txt", "instalar.bat", "iniciar.bat",
-])
+
+@pytest.mark.parametrize(
+    "arquivo",
+    [
+        "dependencias/install.ps1",
+        "dependencias/start.ps1",
+        "dependencias/models.json",
+        "dependencias/requirements.txt",
+        "instalar.bat",
+        "iniciar.bat",
+    ],
+)
 def test_arquivos_existem(arquivo):
     assert (RAIZ / arquivo).is_file()
 
@@ -60,7 +73,9 @@ def test_sintaxe_powershell(script):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-@pytest.mark.parametrize("bat,alvo", [("instalar.bat", "install.ps1"), ("iniciar.bat", "start.ps1")])
+@pytest.mark.parametrize(
+    "bat,alvo", [("instalar.bat", "install.ps1"), ("iniciar.bat", "start.ps1")]
+)
 def test_bat_chama_script_existente(bat, alvo):
     texto = (RAIZ / bat).read_text(encoding="utf-8")
     assert "-ExecutionPolicy Bypass" in texto
@@ -75,6 +90,7 @@ def test_gitignore_ignora_artefatos():
 
 # ---------- conteudo das listas ----------
 
+
 def test_models_json_valido():
     lista = modelos()
     assert lista, "nenhum modelo configurado"
@@ -87,16 +103,22 @@ def test_requirements_cobrem_imports_do_codigo():
     pacote_por_modulo = {"dotenv": "python-dotenv"}
     stdlib = __import__("sys").stdlib_module_names
     internos = {p.name for p in RAIZ.iterdir() if p.is_dir()} | {
-        p.stem for d in (RAIZ / "backend", RAIZ / "testes") for p in d.rglob("*.py")}
+        p.stem for d in (RAIZ / "backend", RAIZ / "testes") for p in d.rglob("*.py")
+    }
     usados = set()
     for pasta in ("backend", "testes"):
         for arq in (RAIZ / pasta).rglob("*.py"):
-            for m in re.finditer(r"^\s*(?:import|from)\s+(\w+)", arq.read_text(encoding="utf-8"), re.M):
+            for m in re.finditer(
+                r"^\s*(?:import|from)\s+(\w+)", arq.read_text(encoding="utf-8"), re.M
+            ):
                 nome = m.group(1)
                 if nome not in stdlib and nome not in internos and nome != "__future__":
                     usados.add(pacote_por_modulo.get(nome, nome))
-    declarados = {l.split("==")[0].split(">=")[0].strip().lower()
-                  for l in (DEP / "requirements.txt").read_text().splitlines() if l.strip()}
+    declarados = {
+        linha.split("==")[0].split(">=")[0].strip().lower()
+        for linha in (DEP / "requirements.txt").read_text().splitlines()
+        if linha.strip()
+    }
     faltando = {u for u in usados if u.lower() not in declarados}
     assert not faltando, f"faltam no requirements.txt: {faltando}"
 
@@ -110,6 +132,7 @@ def test_env_aponta_para_porta_do_start():
 
 
 # ---------- verificacao: o que ja existe nao e baixado de novo ----------
+
 
 def test_pula_modelos_ja_baixados(copia):
     pasta = copia / "models"
@@ -159,6 +182,7 @@ def test_falha_com_erro_se_download_impossivel(copia):
 
 # ---------- instalacao real (internet) ----------
 
+
 @pytest.mark.instalacao
 def test_venv_e_criado_e_funciona(copia):
     (copia / "requirements.txt").write_text("httpx\n", encoding="utf-8")
@@ -166,8 +190,9 @@ def test_venv_e_criado_e_funciona(copia):
     assert r.returncode == 0, r.stdout + r.stderr
     py = copia.parent / ".venv" / "Scripts" / "python.exe"
     assert py.is_file()
-    out = subprocess.run([str(py), "-c", "import httpx; print(httpx.__version__)"],
-                         capture_output=True, text=True)
+    out = subprocess.run(
+        [str(py), "-c", "import httpx; print(httpx.__version__)"], capture_output=True, text=True
+    )
     assert out.returncode == 0, out.stderr
     # segunda execucao (idempotente)
     assert ps(["-File", str(copia / "install.ps1"), "-Only", "venv"], timeout=600).returncode == 0
@@ -176,8 +201,12 @@ def test_venv_e_criado_e_funciona(copia):
 @pytest.mark.instalacao
 def test_release_do_llama_cpp_tem_pacote_windows():
     import httpx
-    rels = httpx.get("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10",
-                     headers={"User-Agent": "teste"}, timeout=30).json()
+
+    rels = httpx.get(
+        "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10",
+        headers={"User-Agent": "teste"},
+        timeout=30,
+    ).json()
     nomes = [a["name"] for rel in rels for a in rel["assets"]]
     assert any(re.search(r"^llama-.*bin-win-cpu-x64.*\.zip$", n) for n in nomes), nomes
 
@@ -185,9 +214,13 @@ def test_release_do_llama_cpp_tem_pacote_windows():
 @pytest.mark.instalacao
 def test_url_do_neo4j_responde():
     import httpx
+
     ver = "5.26.0"
-    r = httpx.head(f"https://dist.neo4j.org/neo4j-community-{ver}-windows.zip",
-                   follow_redirects=True, timeout=30)
+    r = httpx.head(
+        f"https://dist.neo4j.org/neo4j-community-{ver}-windows.zip",
+        follow_redirects=True,
+        timeout=30,
+    )
     assert r.status_code == 200
 
 
@@ -195,6 +228,10 @@ def test_url_do_neo4j_responde():
 @pytest.mark.parametrize("m", modelos(), ids=lambda m: m["arquivo"])
 def test_url_do_modelo_responde(m):
     import httpx
-    r = httpx.head(f"https://huggingface.co/{m['repo']}/resolve/main/{m['arquivo']}",
-                   follow_redirects=True, timeout=30)
+
+    r = httpx.head(
+        f"https://huggingface.co/{m['repo']}/resolve/main/{m['arquivo']}",
+        follow_redirects=True,
+        timeout=30,
+    )
     assert r.status_code == 200

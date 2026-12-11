@@ -1,4 +1,5 @@
 """Configuracao da busca."""
+
 from __future__ import annotations
 
 import os
@@ -10,7 +11,7 @@ from dotenv import load_dotenv
 from dados.conexao import RAIZ_PROJETO
 
 INSTRUCAO_PADRAO = "Given a user question, retrieve passages that answer the question"
-"""Instrucao de consulta recomendada para o Qwen3-Embedding (em ingles, como no treino do modelo)."""
+"""Instrucao de consulta do Qwen3-Embedding (em ingles, como no treino do modelo)."""
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,9 @@ class ConfigBusca:
     """Parametros da busca e do rerank em cascata.
 
     Fluxo: ``candidatos`` chunks do Neo4j -> reranker rapido (0.6B) mantem
-    ``top_rapido`` -> reranker denso (8B) mantem ``top_final``.
+    ``top_rapido`` -> reranker denso (8B) mantem ``top_final``. Com
+    ``usar_rerank_denso=False``, o reranker rapido ja entrega os
+    ``top_final`` chunks e o 8B nao e chamado.
 
     Attributes
     ----------
@@ -46,6 +49,8 @@ class ConfigBusca:
     timeout_rerank_s : float
         Timeout, em segundos, de cada chamada de rerank. O 8B em CPU leva
         cerca de 13 s por chunk de 1024 tokens.
+    usar_rerank_denso : bool
+        Se ``False``, pula o reranker 8B (modo demo, mais rapido em CPU).
     """
 
     embedding_url: str = "http://127.0.0.1:8084"
@@ -59,6 +64,7 @@ class ConfigBusca:
     instrucao_consulta: str = INSTRUCAO_PADRAO
     timeout_embedding_s: float = 120.0
     timeout_rerank_s: float = 1800.0
+    usar_rerank_denso: bool = True
 
     def __post_init__(self) -> None:
         """Valida os tamanhos da cascata.
@@ -85,7 +91,8 @@ class ConfigBusca:
         Variaveis lidas (todas opcionais): ``EMBEDDING_URL``,
         ``EMBEDDING_DIM``, ``RERANK_FAST_URL``, ``RERANK_DENSE_URL``,
         ``BUSCA_CANDIDATOS``, ``BUSCA_TOP_RAPIDO``, ``BUSCA_TOP_FINAL``,
-        ``BUSCA_RRF_K``, ``EMBEDDING_INSTRUCAO`` e ``RERANK_TIMEOUT_S``.
+        ``BUSCA_RRF_K``, ``EMBEDDING_INSTRUCAO``, ``RERANK_TIMEOUT_S`` e
+        ``BUSCA_USAR_DENSO`` (``true``/``false``).
 
         Parameters
         ----------
@@ -100,7 +107,8 @@ class ConfigBusca:
         Raises
         ------
         ValueError
-            Se algum valor for invalido (ver :meth:`__post_init__`).
+            Se algum valor for invalido (ver :meth:`__post_init__`) ou se
+            ``BUSCA_USAR_DENSO`` nao for um booleano reconhecido.
         """
         load_dotenv(arquivo_env or RAIZ_PROJETO / ".env")
         p = cls()
@@ -116,4 +124,36 @@ class ConfigBusca:
             rrf_k=int(e("BUSCA_RRF_K", p.rrf_k)),
             instrucao_consulta=e("EMBEDDING_INSTRUCAO", p.instrucao_consulta),
             timeout_rerank_s=float(e("RERANK_TIMEOUT_S", p.timeout_rerank_s)),
+            usar_rerank_denso=ler_booleano(e("BUSCA_USAR_DENSO"), p.usar_rerank_denso),
         )
+
+
+def ler_booleano(valor: str | None, padrao: bool) -> bool:
+    """Converte o texto de uma variavel de ambiente em booleano.
+
+    Parameters
+    ----------
+    valor : str or None
+        Texto lido do ambiente. ``None`` ou vazio usa ``padrao``.
+    padrao : bool
+        Valor usado quando a variavel nao esta definida.
+
+    Returns
+    -------
+    bool
+        ``True`` para ``1/true/sim/yes/on`` e ``False`` para
+        ``0/false/nao/no/off`` (sem diferenciar maiusculas).
+
+    Raises
+    ------
+    ValueError
+        Se o texto nao for nenhum dos valores reconhecidos.
+    """
+    if valor is None or not valor.strip():
+        return padrao
+    texto = valor.strip().lower()
+    if texto in {"1", "true", "sim", "yes", "on"}:
+        return True
+    if texto in {"0", "false", "nao", "não", "no", "off"}:
+        return False
+    raise ValueError(f"Valor booleano invalido: {valor!r}")

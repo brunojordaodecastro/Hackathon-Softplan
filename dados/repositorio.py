@@ -1,4 +1,5 @@
 """Persistencia de documentos e chunks no Neo4j."""
+
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
@@ -82,7 +83,9 @@ class RepositorioDocumentos:
         if outros:
             raise ValueError(f"Chunks de outro documento: {outros[:3]}")
         with self._driver.session(database=self._database) as sessao:
-            return sessao.execute_write(self._salvar_tx, documento, list(chunks), self._tamanho_lote)
+            return sessao.execute_write(
+                self._salvar_tx, documento, list(chunks), self._tamanho_lote
+            )
 
     def remover(self, documento_id: str | None = None, caminho: str | None = None) -> int:
         """Remove documentos (e seus chunks) por ``id`` e/ou ``caminho``.
@@ -193,8 +196,13 @@ class RepositorioDocumentos:
         gravados = 0
         for lote in _em_lotes(chunks, tamanho_lote):
             linhas = [
-                {"id": c.id, "indice": c.indice, "texto": c.texto, "n_tokens": c.n_tokens,
-                 "embedding": c.embedding}
+                {
+                    "id": c.id,
+                    "indice": c.indice,
+                    "texto": c.texto,
+                    "n_tokens": c.n_tokens,
+                    "embedding": c.embedding,
+                }
                 for c in lote
             ]
             registro = tx.run(
@@ -237,4 +245,4 @@ def _em_lotes(itens: Sequence[Chunk], tamanho: int) -> Iterator[Sequence[Chunk]]
         Fatias em ordem; a ultima pode ser menor.
     """
     for inicio in range(0, len(itens), tamanho):
-        yield itens[inicio:inicio + tamanho]
+        yield itens[inicio : inicio + tamanho]

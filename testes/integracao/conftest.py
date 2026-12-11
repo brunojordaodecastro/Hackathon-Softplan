@@ -8,6 +8,7 @@ Os dados de teste ficam isolados: cada teste grava documentos com
 caminhos dentro de ``tmp_path`` (ou ids com prefixo ``teste-``) e os
 remove ao final. Documentos reais do banco nao sao tocados.
 """
+
 import logging
 
 import httpx
@@ -59,7 +60,9 @@ def llama_embedding(config_ingestao):
     try:
         httpx.get(f"{config_ingestao.embedding_url}/health", timeout=5).raise_for_status()
     except httpx.HTTPError as erro:
-        pytest.skip(f"llama-server de embedding indisponivel em {config_ingestao.embedding_url}: {erro}")
+        pytest.skip(
+            f"llama-server de embedding indisponivel em {config_ingestao.embedding_url}: {erro}"
+        )
     return config_ingestao.embedding_url
 
 
@@ -70,5 +73,9 @@ def tokenizador(llama_embedding, config_ingestao):
 
 @pytest.fixture(scope="session")
 def cliente_embedding(llama_embedding, config_ingestao):
-    return ClienteEmbedding(llama_embedding, config_ingestao.embedding_dim,
-                            config_ingestao.lote_embedding, timeout_s=config_ingestao.timeout_s)
+    return ClienteEmbedding(
+        llama_embedding,
+        config_ingestao.embedding_dim,
+        config_ingestao.lote_embedding,
+        timeout_s=config_ingestao.timeout_s,
+    )

@@ -1,4 +1,5 @@
 """Fluxo de ingestao: leitura, chunking por tokens, vetorizacao e gravacao no Neo4j."""
+
 from backend.ingestao.chunker import Trecho, dividir_em_chunks
 from backend.ingestao.config import ConfigIngestao
 from backend.ingestao.embeddings import ClienteEmbedding, ErroEmbedding

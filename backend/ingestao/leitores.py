@@ -1,4 +1,5 @@
 """Leitura de arquivos de texto para a ingestao."""
+
 from __future__ import annotations
 
 import hashlib
@@ -12,10 +13,10 @@ EXTENSOES_SUPORTADAS = frozenset({".txt", ".md"})
 
 
 def ler_documento(caminho: str | Path) -> Documento:
-    """Le um arquivo de texto e o converte em :class:`Documento`.
+    r"""Leia um arquivo de texto e o converta em :class:`Documento`.
 
     O arquivo e lido como UTF-8 (com ou sem BOM) e as quebras de linha
-    ``\\r\\n`` e ``\\r`` viram ``\\n``. O ``id`` do documento e o SHA-256 do
+    ``\r\n`` e ``\r`` viram ``\n``. O ``id`` do documento e o SHA-256 do
     texto ja normalizado, entao o mesmo conteudo gera o mesmo ``id``
     independentemente do sistema operacional que salvou o arquivo.
 
@@ -43,7 +44,8 @@ def ler_documento(caminho: str | Path) -> Documento:
         raise FileNotFoundError(f"Arquivo nao encontrado: {arquivo}")
     if arquivo.suffix.lower() not in EXTENSOES_SUPORTADAS:
         raise ValueError(
-            f"Extensao '{arquivo.suffix}' nao suportada. Use: {', '.join(sorted(EXTENSOES_SUPORTADAS))}"
+            f"Extensao '{arquivo.suffix}' nao suportada. "
+            f"Use: {', '.join(sorted(EXTENSOES_SUPORTADAS))}"
         )
     texto = arquivo.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     return Documento(
@@ -54,8 +56,9 @@ def ler_documento(caminho: str | Path) -> Documento:
     )
 
 
-def listar_arquivos(pasta: str | Path, recursivo: bool = True,
-                    extensoes: Iterable[str] = EXTENSOES_SUPORTADAS) -> list[Path]:
+def listar_arquivos(
+    pasta: str | Path, recursivo: bool = True, extensoes: Iterable[str] = EXTENSOES_SUPORTADAS
+) -> list[Path]:
     """Lista os arquivos suportados de uma pasta.
 
     Parameters

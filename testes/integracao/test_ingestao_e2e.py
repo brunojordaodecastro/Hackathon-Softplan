@@ -1,4 +1,5 @@
 """Integracao ponta a ponta: arquivo -> llama-server (tokens e vetores) -> Neo4j."""
+
 import pytest
 
 from backend.ingestao.pipeline import PipelineIngestao
@@ -30,7 +31,9 @@ def test_embedding_tem_a_dimensao_configurada(cliente_embedding, config_ingestao
 @pytest.fixture
 def pipeline_real(tokenizador, cliente_embedding, driver, config_neo4j, config_ingestao):
     repo = RepositorioDocumentos(driver, database=config_neo4j.database)
-    return PipelineIngestao(tokenizador, cliente_embedding, repo, config_ingestao.tokens_por_chunk), repo
+    return PipelineIngestao(
+        tokenizador, cliente_embedding, repo, config_ingestao.tokens_por_chunk
+    ), repo
 
 
 @pytest.fixture
@@ -46,7 +49,9 @@ def documento_longo(tmp_path, tokenizador, config_ingestao):
     return arquivo
 
 
-def test_ingestao_ponta_a_ponta(pipeline_real, documento_longo, driver, cliente_embedding, config_ingestao):
+def test_ingestao_ponta_a_ponta(
+    pipeline_real, documento_longo, driver, cliente_embedding, config_ingestao
+):
     pipeline, repo = pipeline_real
     caminho = documento_longo.resolve().as_posix()
     tamanho = config_ingestao.tokens_por_chunk
@@ -60,7 +65,8 @@ def test_ingestao_ponta_a_ponta(pipeline_real, documento_longo, driver, cliente_
             "MATCH (:Documento {id: $id})-[:TEM_CHUNK]->(c:Chunk) "
             "RETURN c.indice AS indice, c.n_tokens AS n_tokens, c.texto AS texto, "
             "size(c.embedding) AS dim ORDER BY c.indice",
-            parameters_={"id": r.documento_id}).records
+            parameters_={"id": r.documento_id},
+        ).records
         n_tokens = [c["n_tokens"] for c in chunks]
         assert all(abs(n - tamanho) <= 3 for n in n_tokens[:-1]), n_tokens
         assert sum(n_tokens) == r.n_tokens
@@ -68,11 +74,14 @@ def test_ingestao_ponta_a_ponta(pipeline_real, documento_longo, driver, cliente_
         assert "".join(c["texto"] for c in chunks) == documento_longo.read_text(encoding="utf-8")
 
         # 2. o vetor de uma pergunta encontra chunks deste documento
-        pergunta = cliente_embedding.gerar(["Qual algoritmo o índice full-text usa para ordenar?"])[0]
+        pergunta = cliente_embedding.gerar(["Qual algoritmo o índice full-text usa para ordenar?"])[
+            0
+        ]
         achados = driver.execute_query(
             "CALL db.index.vector.queryNodes($indice, 10, $v) YIELD node, score "
             "RETURN node.documento_id AS doc, score",
-            parameters_={"indice": INDICE_VETORIAL, "v": pergunta}).records
+            parameters_={"indice": INDICE_VETORIAL, "v": pergunta},
+        ).records
         assert any(a["doc"] == r.documento_id for a in achados)
 
         # 3. reingerir o mesmo conteudo nao duplica
@@ -84,8 +93,9 @@ def test_ingestao_ponta_a_ponta(pipeline_real, documento_longo, driver, cliente_
         r2 = pipeline.ingerir_arquivo(documento_longo)
         assert (r2.status, r2.n_chunks) == ("ingerido", 1)
         assert not repo.documento_existe(r.documento_id)
-        docs = driver.execute_query("MATCH (d:Documento {caminho: $c}) RETURN count(d) AS n",
-                                    parameters_={"c": caminho}).records[0]["n"]
+        docs = driver.execute_query(
+            "MATCH (d:Documento {caminho: $c}) RETURN count(d) AS n", parameters_={"c": caminho}
+        ).records[0]["n"]
         assert docs == 1
     finally:
         repo.remover(caminho=caminho)

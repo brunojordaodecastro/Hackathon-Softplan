@@ -1,10 +1,17 @@
 """Integracao da camada de dados com o Neo4j real (sem llama-server)."""
+
 import math
 import uuid
 
 import pytest
 
-from dados.esquema import INDICE_TEXTUAL, INDICE_VETORIAL, ErroEsquema, criar_esquema, dimensao_indice_vetorial
+from dados.esquema import (
+    INDICE_TEXTUAL,
+    INDICE_VETORIAL,
+    ErroEsquema,
+    criar_esquema,
+    dimensao_indice_vetorial,
+)
 from dados.modelos import Chunk, Documento
 from dados.repositorio import RepositorioDocumentos
 
@@ -40,8 +47,10 @@ def documento_teste(repo, config_ingestao):
     doc_id = f"teste-{uuid.uuid4()}"
     doc = Documento(doc_id, f"/teste/{doc_id}.txt", f"{doc_id}.txt", "abc")
     dim = config_ingestao.embedding_dim
-    chunks = [Chunk(f"{doc_id}:{i}", doc_id, i, f"texto {i} sobre ingestão", 5, vetor_unitario(dim, i))
-              for i in range(3)]
+    chunks = [
+        Chunk(f"{doc_id}:{i}", doc_id, i, f"texto {i} sobre ingestão", 5, vetor_unitario(dim, i))
+        for i in range(3)
+    ]
     yield doc, chunks
     repo.remover(caminho=doc.caminho)
     repo.remover(documento_id=doc.id)
@@ -71,23 +80,32 @@ def test_salvar_grava_documento_chunks_e_relacionamentos(driver, repo, documento
         "MATCH p = (:Chunk {id: $primeiro})-[:PROXIMO*]->(ultimo:Chunk) "
         "WHERE NOT (ultimo)-[:PROXIMO]->() "
         "RETURN [n IN nodes(p) | n.indice] AS indices",
-        parameters_={"primeiro": chunks[0].id}).records[0]["indices"]
+        parameters_={"primeiro": chunks[0].id},
+    ).records[0]["indices"]
     assert ordem == [0, 1, 2]
     meta = driver.execute_query(
-        "MATCH (d:Documento {id: $id}) RETURN d.n_chunks AS n, d.nome AS nome, d.ingerido_em IS NOT NULL AS data",
-        parameters_={"id": doc.id}).records[0]
+        "MATCH (d:Documento {id: $id}) "
+        "RETURN d.n_chunks AS n, d.nome AS nome, d.ingerido_em IS NOT NULL AS data",
+        parameters_={"id": doc.id},
+    ).records[0]
     assert (meta["n"], meta["nome"], meta["data"]) == (3, doc.nome, True)
 
 
-def test_embedding_gravado_e_encontrado_pelo_indice_vetorial(driver, repo, documento_teste, config_ingestao):
+def test_embedding_gravado_e_encontrado_pelo_indice_vetorial(
+    driver, repo, documento_teste, config_ingestao
+):
     doc, chunks = documento_teste
     repo.salvar(doc, chunks)
 
     registros = driver.execute_query(
         "CALL db.index.vector.queryNodes($indice, 50, $v) YIELD node, score "
         "WHERE node.documento_id = $doc RETURN node.indice AS indice, score",
-        parameters_={"indice": INDICE_VETORIAL, "v": vetor_unitario(config_ingestao.embedding_dim, 1),
-                     "doc": doc.id}).records
+        parameters_={
+            "indice": INDICE_VETORIAL,
+            "v": vetor_unitario(config_ingestao.embedding_dim, 1),
+            "doc": doc.id,
+        },
+    ).records
 
     assert registros, "o chunk deveria ser encontrado pelo indice vetorial"
     assert registros[0]["indice"] == 1
@@ -101,18 +119,29 @@ def test_texto_encontrado_pelo_indice_fulltext(driver, repo, documento_teste):
     registros = driver.execute_query(
         "CALL db.index.fulltext.queryNodes($indice, 'ingestao') YIELD node "
         "WHERE node.documento_id = $doc RETURN count(node) AS n",
-        parameters_={"indice": INDICE_TEXTUAL, "doc": doc.id}).records
+        parameters_={"indice": INDICE_TEXTUAL, "doc": doc.id},
+    ).records
 
     # o analisador "brazilian" remove acentos e aplica stemming: "ingestao" acha "ingestão"
     assert registros[0]["n"] == 3
 
 
-def test_salvar_mesmo_caminho_substitui_versao_anterior(driver, repo, documento_teste, config_ingestao):
+def test_salvar_mesmo_caminho_substitui_versao_anterior(
+    driver, repo, documento_teste, config_ingestao
+):
     doc, chunks = documento_teste
     repo.salvar(doc, chunks)
     novo = Documento(f"{doc.id}-v2", doc.caminho, doc.nome, "novo")
-    novos_chunks = [Chunk(f"{novo.id}:0", novo.id, 0, "versao nova", 2,
-                          vetor_unitario(config_ingestao.embedding_dim, 9))]
+    novos_chunks = [
+        Chunk(
+            f"{novo.id}:0",
+            novo.id,
+            0,
+            "versao nova",
+            2,
+            vetor_unitario(config_ingestao.embedding_dim, 9),
+        )
+    ]
 
     repo.salvar(novo, novos_chunks)
 
@@ -120,7 +149,8 @@ def test_salvar_mesmo_caminho_substitui_versao_anterior(driver, repo, documento_
         assert not repo.documento_existe(doc.id)
         restantes = driver.execute_query(
             "MATCH (c:Chunk) WHERE c.documento_id = $id RETURN count(c) AS n",
-            parameters_={"id": doc.id}).records[0]["n"]
+            parameters_={"id": doc.id},
+        ).records[0]["n"]
         assert restantes == 0, "chunks da versao antiga deveriam ter sido apagados"
         assert repo.contar_chunks(novo.id) == 1
     finally:
@@ -134,6 +164,8 @@ def test_remover_apaga_documento_e_chunks(driver, repo, documento_teste):
     assert repo.remover(documento_id=doc.id) == 1
 
     assert not repo.documento_existe(doc.id)
-    n = driver.execute_query("MATCH (c:Chunk) WHERE c.documento_id = $id RETURN count(c) AS n",
-                             parameters_={"id": doc.id}).records[0]["n"]
+    n = driver.execute_query(
+        "MATCH (c:Chunk) WHERE c.documento_id = $id RETURN count(c) AS n",
+        parameters_={"id": doc.id},
+    ).records[0]["n"]
     assert n == 0

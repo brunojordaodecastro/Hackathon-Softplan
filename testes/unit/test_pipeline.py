@@ -1,4 +1,5 @@
 """Testes unitarios do pipeline de ingestao com dependencias falsas."""
+
 import pytest
 
 from backend.ingestao.pipeline import PipelineIngestao
@@ -126,4 +127,6 @@ def test_falha_no_embedding_nao_grava_nada(tmp_path):
 
 def test_tamanho_de_chunk_invalido():
     with pytest.raises(ValueError):
-        PipelineIngestao(TokenizadorFalso(), EmbeddingFalso(), RepositorioFalso(), tokens_por_chunk=0)
+        PipelineIngestao(
+            TokenizadorFalso(), EmbeddingFalso(), RepositorioFalso(), tokens_por_chunk=0
+        )

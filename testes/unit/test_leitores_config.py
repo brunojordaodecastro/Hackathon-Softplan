@@ -1,4 +1,5 @@
 """Testes unitarios dos leitores de arquivo, da configuracao e das validacoes da camada de dados."""
+
 import hashlib
 
 import pytest
@@ -56,6 +57,7 @@ def test_listar_arquivos_pasta_inexistente(tmp_path):
 
 # ---------------------------------------------------------------- configuracao
 
+
 def test_config_ingestao_le_ambiente(monkeypatch, tmp_path):
     monkeypatch.setenv("EMBEDDING_URL", "http://x:1/")
     monkeypatch.setenv("EMBEDDING_DIM", "1024")
@@ -63,7 +65,11 @@ def test_config_ingestao_le_ambiente(monkeypatch, tmp_path):
     monkeypatch.delenv("EMBEDDING_LOTE", raising=False)
     cfg = ConfigIngestao.do_ambiente(tmp_path / "inexistente.env")
     assert (cfg.embedding_url, cfg.embedding_dim, cfg.tokens_por_chunk, cfg.lote_embedding) == (
-        "http://x:1", 1024, 512, 4)
+        "http://x:1",
+        1024,
+        512,
+        4,
+    )
 
 
 def test_config_ingestao_rejeita_valor_invalido(monkeypatch, tmp_path):
@@ -87,6 +93,7 @@ def test_config_neo4j_nao_mostra_senha(monkeypatch, tmp_path):
 
 
 # ------------------------------------------------------- validacoes de dados
+
 
 @pytest.mark.parametrize("dimensao", [0, 4097])
 def test_criar_esquema_rejeita_dimensao_antes_de_tocar_no_banco(dimensao):

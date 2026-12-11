@@ -1,4 +1,5 @@
 """Configuracao e criacao da conexao com o Neo4j."""
+
 from __future__ import annotations
 
 import os

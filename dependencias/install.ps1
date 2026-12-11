@@ -1,6 +1,6 @@
-# Instala as dependencias do projeto (venv, neo4j, modelos, llama.cpp) em dependencias\.
-# Uso: .\dependencias\install.ps1 [-Only venv,neo4j,llama,models]
-param([string[]]$Only = @('venv','neo4j','llama','models'))
+# Instala as dependencias do projeto (uv, venv, neo4j, modelos, llama.cpp) em dependencias\.
+# Uso: .\dependencias\install.ps1 [-Only uv,venv,neo4j,llama,models,frontend]
+param([string[]]$Only = @('uv','venv','neo4j','llama','models','frontend'))
 $Only = @($Only | ForEach-Object { $_ -split ',' })  # aceita "-Only a,b" via -File
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -17,12 +17,21 @@ function Get-Gh($repo, $pattern) {
     throw "Asset nao encontrado em $repo ($pattern)"
 }
 
+if ($Only -contains 'uv') {
+    Write-Host '== uv' -ForegroundColor Cyan
+    if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+        Write-Host 'Instalando uv via winget...'
+        winget install -e --id astral-sh.uv --accept-package-agreements --accept-source-agreements
+        $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+    }
+    uv --version
+}
+
 if ($Only -contains 'venv') {
-    Write-Host '== venv' -ForegroundColor Cyan
-    $venv = Join-Path $Root '.venv'
-    if (-not (Test-Path $venv)) { python -m venv $venv }
-    & "$venv\Scripts\python.exe" -m pip install --upgrade pip
-    & "$venv\Scripts\python.exe" -m pip install -r "$Dep\requirements.txt"
+    Write-Host '== venv (uv sync)' -ForegroundColor Cyan
+    # Cria o .venv e instala as dependencias do pyproject.toml (inclui o grupo dev).
+    Push-Location $Root
+    try { uv sync } finally { Pop-Location }
 }
 
 if ($Only -contains 'llama') {
@@ -71,5 +80,15 @@ if ($Only -contains 'models') {
         Write-Host "baixando $($m.arquivo)"
         Invoke-WebRequest "https://huggingface.co/$($m.repo)/resolve/main/$($m.arquivo)" -OutFile $out
     }
+}
+if ($Only -contains 'frontend') {
+    Write-Host '== frontend (node + npm)' -ForegroundColor Cyan
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        Write-Host 'Instalando Node.js LTS via winget...'
+        winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
+        $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+    }
+    Push-Location (Join-Path $Root 'frontend')
+    try { npm install } finally { Pop-Location }
 }
 Write-Host 'Concluido.' -ForegroundColor Green

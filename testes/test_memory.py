@@ -1,4 +1,5 @@
-﻿"""Testa a memoria no Neo4j com embeddings reais (Qwen3-Embedding-8B via llama.cpp)."""
+"""Testa a memoria no Neo4j com embeddings reais (Qwen3-Embedding-8B via llama.cpp)."""
+
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ textos = [
     "A senha do banco fica no arquivo .env",
     "O servidor de embedding roda no llama.cpp na porta 8084",
 ]
-for t, v in zip(textos, embed(textos)):
+for t, v in zip(textos, embed(textos), strict=True):
     mem.add(t, v)
 
 consulta = "qual idioma e tamanho de resposta o usuario gosta?"
@@ -31,4 +32,3 @@ print("hibrido:", [r["text"] for r in mem.search_hybrid("usuario resposta", qv, 
 
 mem.clear()
 mem.close()
-

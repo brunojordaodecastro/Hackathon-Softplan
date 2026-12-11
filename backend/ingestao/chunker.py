@@ -1,4 +1,5 @@
 """Divisao de texto em chunks de tamanho fixo em tokens."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

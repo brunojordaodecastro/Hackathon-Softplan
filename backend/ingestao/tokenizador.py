@@ -1,4 +1,5 @@
 """Tokenizacao usando o endpoint ``/tokenize`` do ``llama-server``."""
+
 from __future__ import annotations
 
 import httpx
@@ -25,7 +26,9 @@ class TokenizadorLlama:
         informado.
     """
 
-    def __init__(self, url: str, cliente: httpx.Client | None = None, timeout_s: float = 300.0) -> None:
+    def __init__(
+        self, url: str, cliente: httpx.Client | None = None, timeout_s: float = 300.0
+    ) -> None:
         self._url = url.rstrip("/")
         self._cliente = cliente or httpx.Client(timeout=timeout_s)
 
@@ -93,7 +96,7 @@ class TokenizadorLlama:
 
 
 def _piece_em_bytes(token: dict) -> bytes:
-    """Converte o ``piece`` de um token do ``llama-server`` em bytes.
+    """Converta o ``piece`` de um token do ``llama-server`` em bytes.
 
     Parameters
     ----------

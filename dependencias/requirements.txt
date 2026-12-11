@@ -3,3 +3,4 @@ python-dotenv
 neo4j
 pytest
 huggingface_hub
+ruff

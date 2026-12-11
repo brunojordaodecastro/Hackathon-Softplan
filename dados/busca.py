@@ -4,6 +4,7 @@ As consultas usam a clausula ``SEARCH`` do Cypher 25 (Neo4j 2026.01+), que
 substitui os procedimentos obsoletos ``db.index.vector.queryNodes`` e
 ``db.index.fulltext.queryNodes``.
 """
+
 from __future__ import annotations
 
 import re
@@ -21,8 +22,7 @@ _RETORNO = (
 )
 _CYPHER_VETORIAL = (
     f"CYPHER 25 MATCH (c:Chunk) "
-    f"SEARCH c IN (VECTOR INDEX {INDICE_VETORIAL} FOR $vetor LIMIT $k) SCORE AS score "
-    + _RETORNO
+    f"SEARCH c IN (VECTOR INDEX {INDICE_VETORIAL} FOR $vetor LIMIT $k) SCORE AS score " + _RETORNO
 )
 _CYPHER_TEXTUAL = (
     f"CYPHER 25 MATCH (c:Chunk) "
@@ -79,7 +79,8 @@ class BuscadorChunks:
             Quantidade de nos ``:Chunk``.
         """
         registros = self._driver.execute_query(
-            "MATCH (c:Chunk) RETURN count(c) AS n", database_=self._database).records
+            "MATCH (c:Chunk) RETURN count(c) AS n", database_=self._database
+        ).records
         return int(registros[0]["n"])
 
     def buscar_vetorial(self, vetor: list[float], k: int) -> list[ChunkEncontrado]:
@@ -157,11 +158,17 @@ class BuscadorChunks:
         list of ChunkEncontrado
             Um item por linha, na ordem devolvida pelo banco.
         """
-        registros = self._driver.execute_query(cypher, parameters_=parametros, database_=self._database).records
+        registros = self._driver.execute_query(
+            cypher, parameters_=parametros, database_=self._database
+        ).records
         return [
             ChunkEncontrado(
-                id=r["id"], documento_id=r["documento_id"], documento_nome=r["documento_nome"],
-                indice=int(r["indice"]), texto=r["texto"], n_tokens=int(r["n_tokens"] or 0),
+                id=r["id"],
+                documento_id=r["documento_id"],
+                documento_nome=r["documento_nome"],
+                indice=int(r["indice"]),
+                texto=r["texto"],
+                n_tokens=int(r["n_tokens"] or 0),
                 score=float(r["score"]),
             )
             for r in registros

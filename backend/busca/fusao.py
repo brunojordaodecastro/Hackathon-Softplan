@@ -1,4 +1,5 @@
 """Fusao de listas ranqueadas com Reciprocal Rank Fusion (RRF)."""
+
 from __future__ import annotations
 
 from collections.abc import Hashable, Sequence
@@ -16,8 +17,8 @@ def fundir_rrf(listas: Sequence[Sequence[Hashable]], k: int = 60) -> list[tuple[
     ----------
     listas : Sequence of Sequence of Hashable
         Listas de identificadores, cada uma ordenada do mais para o menos
-        relevante. Repeticoes dentro de uma mesma lista contam so a primeira
-        posicao.
+        relevante. Repeticoes dentro de uma mesma lista sao ignoradas e nao
+        ocupam posicao.
     k : int, optional
         Constante de suavizacao. Valores maiores diminuem a vantagem das
         primeiras posicoes. O padrao 60 vem do artigo original do RRF.
@@ -38,9 +39,9 @@ def fundir_rrf(listas: Sequence[Sequence[Hashable]], k: int = 60) -> list[tuple[
     pontuacao: dict[Hashable, float] = {}
     for lista in listas:
         vistos: set[Hashable] = set()
-        for posicao, item in enumerate(lista, start=1):
+        for item in lista:
             if item in vistos:
                 continue
             vistos.add(item)
-            pontuacao[item] = pontuacao.get(item, 0.0) + 1.0 / (k + posicao)
+            pontuacao[item] = pontuacao.get(item, 0.0) + 1.0 / (k + len(vistos))
     return sorted(pontuacao.items(), key=lambda par: par[1], reverse=True)

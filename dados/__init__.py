@@ -1,4 +1,5 @@
 """Camada de dados: conexao, esquema e persistencia no Neo4j."""
+
 from dados.busca import BuscadorChunks, escapar_lucene
 from dados.conexao import ConfigNeo4j, criar_driver, verificar_conexao
 from dados.esquema import ErroEsquema, criar_esquema, dimensao_indice_vetorial

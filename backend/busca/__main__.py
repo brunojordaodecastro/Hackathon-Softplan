@@ -5,6 +5,7 @@ Uso (a partir da raiz do projeto)::
     python -m backend.busca "Qual banco guarda os vetores?"
     python -m backend.busca "pergunta" --candidatos 30 --top-rapido 10 --top-final 5
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,26 +49,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         0 se a busca rodou completa, 2 se degradou (algum aviso), 1 se nao
         encontrou nenhum chunk.
     """
-    parser = argparse.ArgumentParser(prog="python -m backend.busca", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="python -m backend.busca", description=__doc__.splitlines()[0]
+    )
     parser.add_argument("pergunta")
     parser.add_argument("--candidatos", type=int, help="chunks recuperados do Neo4j (padrao 100)")
-    parser.add_argument("--top-rapido", type=int, help="chunks mantidos pelo reranker 0.6B (padrao 20)")
+    parser.add_argument(
+        "--top-rapido", type=int, help="chunks mantidos pelo reranker 0.6B (padrao 20)"
+    )
     parser.add_argument("--top-final", type=int, help="chunks entregues ao agente (padrao 10)")
-    parser.add_argument("--texto", type=int, default=160, help="caracteres do texto a mostrar por chunk")
+    parser.add_argument(
+        "--texto", type=int, default=160, help="caracteres do texto a mostrar por chunk"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     logging.getLogger("neo4j").setLevel(logging.ERROR)
 
     config = ConfigBusca.do_ambiente()
-    trocas = {k: v for k, v in {"candidatos": args.candidatos, "top_rapido": args.top_rapido,
-                                "top_final": args.top_final}.items() if v is not None}
+    trocas = {
+        k: v
+        for k, v in {
+            "candidatos": args.candidatos,
+            "top_rapido": args.top_rapido,
+            "top_final": args.top_final,
+        }.items()
+        if v is not None
+    }
     config = replace(config, **trocas)
     config_neo4j = ConfigNeo4j.do_ambiente()
 
     with criar_driver(config_neo4j) as driver:
         servico = criar_servico_busca(driver, config, database=config_neo4j.database)
-        print("Servicos:", ", ".join(f"{k}={'online' if v else 'OFFLINE'}"
-                                     for k, v in servico.status_servicos().items()))
+        print(
+            "Servicos:",
+            ", ".join(
+                f"{k}={'online' if v else 'OFFLINE'}" for k, v in servico.status_servicos().items()
+            ),
+        )
         r = servico.buscar(args.pergunta)
 
     print(f"Candidatos: {r.n_candidatos} | etapas: {' -> '.join(r.etapas)}")
@@ -75,10 +93,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     for aviso in r.avisos:
         print(f"AVISO: {aviso}")
     for c in r.chunks:
-        trecho = " ".join(c.texto.split())[:args.texto]
-        print(f"\n#{c.posicao} {c.documento_nome} [chunk {c.indice}] "
-              f"denso={_fmt(c.score_rerank_denso)} rapido={_fmt(c.score_rerank_rapido)} "
-              f"rrf={c.score_rrf:.4f} vet={_fmt(c.score_vetorial)} bm25={_fmt(c.score_bm25)}")
+        trecho = " ".join(c.texto.split())[: args.texto]
+        print(
+            f"\n#{c.posicao} {c.documento_nome} [chunk {c.indice}] "
+            f"denso={_fmt(c.score_rerank_denso)} rapido={_fmt(c.score_rerank_rapido)} "
+            f"rrf={c.score_rrf:.4f} vet={_fmt(c.score_vetorial)} bm25={_fmt(c.score_bm25)}"
+        )
         print(f"   {trecho}")
     if not r.chunks:
         return 1

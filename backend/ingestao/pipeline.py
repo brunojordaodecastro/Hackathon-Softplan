@@ -1,4 +1,5 @@
 """Orquestracao da ingestao: arquivo -> chunks -> vetores -> Neo4j."""
+
 from __future__ import annotations
 
 import logging
@@ -159,11 +160,16 @@ class PipelineIngestao:
             for t, v in zip(trechos, vetores, strict=True)
         ]
         gravados = self._repositorio.salvar(documento, chunks)
-        log.info("Ingerido %s: %d tokens, %d chunks", documento.caminho, len(comprimentos), gravados)
-        return ResultadoIngestao(documento.caminho, "ingerido", documento.id, gravados, len(comprimentos))
+        log.info(
+            "Ingerido %s: %d tokens, %d chunks", documento.caminho, len(comprimentos), gravados
+        )
+        return ResultadoIngestao(
+            documento.caminho, "ingerido", documento.id, gravados, len(comprimentos)
+        )
 
-    def ingerir_pasta(self, pasta: str | Path, recursivo: bool = True,
-                      forcar: bool = False) -> list[ResultadoIngestao]:
+    def ingerir_pasta(
+        self, pasta: str | Path, recursivo: bool = True, forcar: bool = False
+    ) -> list[ResultadoIngestao]:
         """Ingere todos os arquivos suportados de uma pasta.
 
         Um arquivo com falha nao interrompe os demais: o erro fica
@@ -194,6 +200,11 @@ class PipelineIngestao:
                 resultados.append(self.ingerir_arquivo(arquivo, forcar=forcar))
             except Exception as erro:  # noqa: BLE001 - um arquivo ruim nao para o lote
                 log.exception("Falha ao ingerir %s", arquivo)
-                resultados.append(ResultadoIngestao(
-                    Path(arquivo).resolve().as_posix(), "erro", erro=f"{type(erro).__name__}: {erro}"))
+                resultados.append(
+                    ResultadoIngestao(
+                        Path(arquivo).resolve().as_posix(),
+                        "erro",
+                        erro=f"{type(erro).__name__}: {erro}",
+                    )
+                )
         return resultados
