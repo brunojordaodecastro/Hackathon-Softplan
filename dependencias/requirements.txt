@@ -4,3 +4,8 @@ neo4j
 pytest
 huggingface_hub
 ruff
+fastapi
+uvicorn
+pydantic
+pdfplumber
+python-multipart

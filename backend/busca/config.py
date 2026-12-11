@@ -69,6 +69,10 @@ class ConfigBusca:
     def __post_init__(self) -> None:
         """Valida os tamanhos da cascata.
 
+        Returns
+        -------
+        None
+
         Raises
         ------
         ValueError
@@ -129,7 +133,7 @@ class ConfigBusca:
 
 
 def ler_booleano(valor: str | None, padrao: bool) -> bool:
-    """Converte o texto de uma variavel de ambiente em booleano.
+    """Converta o texto de uma variavel de ambiente em booleano.
 
     Parameters
     ----------

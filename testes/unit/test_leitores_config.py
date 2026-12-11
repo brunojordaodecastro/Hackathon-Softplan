@@ -31,7 +31,7 @@ def test_mesmo_conteudo_gera_mesmo_id_em_arquivos_diferentes(tmp_path):
 
 
 def test_ler_documento_rejeita_extensao(tmp_path):
-    arquivo = tmp_path / "planilha.csv"
+    arquivo = tmp_path / "planilha.xlsx"
     arquivo.write_text("a,b", encoding="utf-8")
     with pytest.raises(ValueError, match="nao suportada"):
         ler_documento(arquivo)
@@ -44,7 +44,7 @@ def test_ler_documento_inexistente(tmp_path):
 
 def test_listar_arquivos_filtra_extensoes_e_respeita_recursao(tmp_path):
     (tmp_path / "sub").mkdir()
-    for nome in ("b.md", "a.txt", "c.pdf", "sub/d.TXT"):
+    for nome in ("b.md", "a.txt", "c.xlsx", "sub/d.TXT"):
         (tmp_path / nome).write_text("x", encoding="utf-8")
     assert [p.name for p in listar_arquivos(tmp_path)] == ["a.txt", "b.md", "d.TXT"]
     assert [p.name for p in listar_arquivos(tmp_path, recursivo=False)] == ["a.txt", "b.md"]

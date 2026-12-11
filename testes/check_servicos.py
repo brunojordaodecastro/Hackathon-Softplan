@@ -1,4 +1,11 @@
-"""Verifica se os servicos locais (llama.cpp e Neo4j) respondem de verdade."""
+"""Verifica se os servicos locais respondem de verdade (Neo4j, llama.cpp e Ollama).
+
+Uso (a partir da raiz do projeto)::
+
+    python testes/check_servicos.py
+
+O reranker 8B so e verificado quando ``BUSCA_USAR_DENSO`` nao for ``false``.
+"""
 
 import os
 import sys
@@ -8,26 +15,40 @@ import httpx
 from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+from backend.busca.config import ler_booleano  # noqa: E402
+from backend.chatbot.idioma import parece_portugues  # noqa: E402
 
 
 def check(nome, fn):
     try:
-        print(f"OK   {nome:<26} {fn()}")
+        print(f"OK   {nome:<40} {fn()}")
         return True
     except Exception as e:  # noqa: BLE001
-        print(f"ERRO {nome:<26} {type(e).__name__}: {e}")
+        print(f"ERRO {nome:<40} {type(e).__name__}: {e}")
         return False
 
 
-def chat(url):
+def chat_ollama(url, modelo):
     r = httpx.post(
-        f"{url}/v1/chat/completions",
-        timeout=120,
-        json={"max_tokens": 20, "messages": [{"role": "user", "content": "Responda apenas: OK"}]},
+        f"{url}/api/chat",
+        timeout=300,
+        json={
+            "model": modelo,
+            "stream": False,
+            "options": {"num_ctx": 4096, "num_predict": 40, "temperature": 0},
+            "messages": [
+                {"role": "system", "content": "Responda sempre em português do Brasil."},
+                {"role": "user", "content": "Em uma frase: o que é um banco de dados?"},
+            ],
+        },
     )
     r.raise_for_status()
-    return repr(r.json()["choices"][0]["message"]["content"].strip()[:40])
+    texto = r.json()["message"]["content"].strip()
+    idioma = "pt" if parece_portugues(texto) else "NAO-PT"
+    return f"[{idioma}] {texto[:60]!r}"
 
 
 def embedding(url):
@@ -55,25 +76,24 @@ def neo4j():
         os.environ["NEO4J_URI"], auth=(os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"])
     ) as d:
         d.verify_connectivity()
-        return f"RETURN 1 -> {d.execute_query('RETURN 1 AS ok').records[0]['ok']}"
+        n = d.execute_query("MATCH (c:Chunk) RETURN count(c) AS n").records[0]["n"]
+        return f"conectado, {n} chunks no banco"
 
 
 if __name__ == "__main__":
     e = os.environ.get
+    ollama_url = e("OLLAMA_URL", "http://127.0.0.1:11434")
+    modelo = e("CHAT_MODEL", "hf.co/allenai/OLMoE-1B-7B-0125-Instruct-GGUF:Q4_K_M")
+    rapido = e("RERANK_FAST_URL", "http://127.0.0.1:8083")
+    denso = e("RERANK_DENSE_URL", "http://127.0.0.1:8082")
     resultados = [
-        check(
-            f"chat {e('CHAT_URL', 'http://127.0.0.1:8080')}",
-            lambda: chat(e("CHAT_URL", "http://127.0.0.1:8080")),
-        ),
+        check(f"chat Ollama {ollama_url}", lambda: chat_ollama(ollama_url, modelo)),
         check(f"embedding {e('EMBEDDING_URL')}", lambda: embedding(e("EMBEDDING_URL"))),
-        check(
-            f"rerank rapido {e('RERANK_FAST_URL', 'http://127.0.0.1:8083')}",
-            lambda: rerank(e("RERANK_FAST_URL", "http://127.0.0.1:8083")),
-        ),
-        check(
-            f"rerank denso {e('RERANK_DENSE_URL', 'http://127.0.0.1:8082')}",
-            lambda: rerank(e("RERANK_DENSE_URL", "http://127.0.0.1:8082")),
-        ),
-        check(f"neo4j {e('NEO4J_URI')}", neo4j),
+        check(f"rerank rapido 0.6B {rapido}", lambda: rerank(rapido)),
     ]
+    if ler_booleano(e("BUSCA_USAR_DENSO"), padrao=True):
+        resultados.append(check(f"rerank denso 8B {denso}", lambda: rerank(denso)))
+    else:
+        print(f"--   {'rerank denso 8B ' + denso:<40} pulado (modo demo, BUSCA_USAR_DENSO=false)")
+    resultados.append(check(f"neo4j {e('NEO4J_URI')}", neo4j))
     sys.exit(0 if all(resultados) else 1)

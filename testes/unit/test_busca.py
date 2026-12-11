@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from backend.busca.config import ConfigBusca
+from backend.busca.config import ConfigBusca, ler_booleano
 from backend.busca.fusao import fundir_rrf
 from backend.busca.rerank import ClienteRerank, ErroRerank
 from backend.busca.servico import ServicoBusca
@@ -336,3 +336,81 @@ def test_pergunta_vazia():
     servico, *_ = montar([], [])
     with pytest.raises(ValueError):
         servico.buscar("  ")
+
+
+# ------------------------------------------------------- modo demo (so 0.6B)
+
+
+def test_modo_demo_rapido_recebe_100_e_entrega_10_sem_chamar_o_denso():
+    vet = [chunk(i) for i in range(100)]
+    txt = [chunk(i) for i in range(50, 150)]
+    servico, _, _, rapido, denso = montar(vet, txt, config=ConfigBusca(usar_rerank_denso=False))
+
+    r = servico.buscar("pergunta")
+
+    assert r.n_candidatos == 100
+    assert len(rapido.recebidos) == 1 and len(rapido.recebidos[0]) == 100
+    assert denso.recebidos == []
+    assert len(r.chunks) == 10
+    notas = [c.score_rerank_rapido for c in r.chunks]
+    assert notas == sorted(notas, reverse=True) and None not in notas
+    assert all(c.score_rerank_denso is None for c in r.chunks)
+    assert r.etapas == ["vetorial", "bm25", "rrf", "rerank_rapido"]
+    assert "rerank_denso" not in r.tempos_s
+    assert r.completa and not r.rerank_denso_ativo
+
+
+def test_modo_demo_nao_consulta_saude_do_denso():
+    denso = RerankFalso("denso", online=False)
+    servico, *_ = montar([chunk(1)], [], denso=denso, config=ConfigBusca(usar_rerank_denso=False))
+    assert servico.status_servicos() == {"embedding": True, "rerank_rapido": True}
+    r = servico.buscar("p")
+    assert r.avisos == [] and r.completa
+
+
+def test_modo_demo_com_rapido_fora_usa_ordem_do_rrf():
+    vet = [chunk(i) for i in range(30)]
+    servico, *_ = montar(
+        vet,
+        [],
+        rapido=RerankFalso("rapido", online=False),
+        config=ConfigBusca(usar_rerank_denso=False),
+    )
+    r = servico.buscar("p")
+    assert [c.indice for c in r.chunks] == list(range(10))
+    assert not r.completa and any("rapido fora do ar" in a for a in r.avisos)
+
+
+def test_modo_completo_continua_exigindo_o_denso():
+    servico, *_ = montar([chunk(1)], [], denso=RerankFalso("denso", online=False))
+    r = servico.buscar("p")
+    assert r.rerank_denso_ativo and not r.completa
+
+
+@pytest.mark.parametrize(
+    "valor, esperado",
+    [
+        ("true", True),
+        ("SIM", True),
+        ("1", True),
+        ("false", False),
+        ("nao", False),
+        ("0", False),
+        (None, True),
+        ("", True),
+    ],
+)
+def test_ler_booleano(valor, esperado):
+    assert ler_booleano(valor, padrao=True) is esperado
+
+
+def test_ler_booleano_invalido():
+    with pytest.raises(ValueError, match="booleano"):
+        ler_booleano("talvez", padrao=True)
+
+
+def test_config_le_busca_usar_denso(monkeypatch, tmp_path):
+    monkeypatch.setenv("BUSCA_USAR_DENSO", "false")
+    assert ConfigBusca.do_ambiente(tmp_path / "inexistente.env").usar_rerank_denso is False
+    monkeypatch.setenv("BUSCA_USAR_DENSO", "true")
+    assert ConfigBusca.do_ambiente(tmp_path / "inexistente.env").usar_rerank_denso is True

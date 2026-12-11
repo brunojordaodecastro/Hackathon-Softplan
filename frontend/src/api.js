@@ -16,7 +16,15 @@
 async function request(url, options) {
   const res = await fetch(url, options)
   if (!res.ok) {
-    const detail = await res.text().catch(() => '')
+    const body = await res.text().catch(() => '')
+    let detail = body
+    try {
+      // FastAPI responde { "detail": "mensagem" } (ou uma lista, em erros de validação)
+      const parsed = JSON.parse(body).detail
+      if (parsed) detail = typeof parsed === 'string' ? parsed : JSON.stringify(parsed)
+    } catch {
+      // corpo não é JSON: mantém o texto
+    }
     throw new Error(detail || `Erro ${res.status}`)
   }
   return res.status === 204 ? null : res.json()

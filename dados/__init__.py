@@ -3,7 +3,7 @@
 from dados.busca import BuscadorChunks, escapar_lucene
 from dados.conexao import ConfigNeo4j, criar_driver, verificar_conexao
 from dados.esquema import ErroEsquema, criar_esquema, dimensao_indice_vetorial
-from dados.modelos import Chunk, ChunkEncontrado, Documento
+from dados.modelos import Chunk, ChunkEncontrado, Documento, DocumentoArmazenado
 from dados.repositorio import RepositorioDocumentos
 
 __all__ = [
@@ -12,6 +12,7 @@ __all__ = [
     "ChunkEncontrado",
     "ConfigNeo4j",
     "Documento",
+    "DocumentoArmazenado",
     "ErroEsquema",
     "RepositorioDocumentos",
     "criar_driver",

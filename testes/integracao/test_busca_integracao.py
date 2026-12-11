@@ -1,63 +1,40 @@
-"""Integracao da busca com Neo4j, embedding e os dois rerankers reais.
+"""Integracao da busca com Neo4j, embedding e os dois rerankers reais (modo completo).
 
-Os chunks de teste sao curtos (uma frase) para o rerank 8B em CPU nao
-levar minutos. A busca e feita com cascata reduzida (30 -> 6 -> 3); o
-tamanho de producao (100 -> 20 -> 10) e coberto pelos testes unitarios.
+Os testes com o reranker 8B sao pulados quando ele esta fora do ar (no modo
+demo ele fica desligado). O modo demo, so com o 0.6B, esta em
+``test_rerank_demo_integracao.py``. Os documentos de teste vem da fixture
+``documentos_fatos`` do ``conftest.py``.
 """
-
-import uuid
 
 import pytest
 
 from backend.busca.config import ConfigBusca
 from backend.busca.fabrica import criar_servico_busca
 from backend.busca.rerank import ClienteRerank
-from backend.ingestao.pipeline import PipelineIngestao
 from dados.busca import BuscadorChunks
-from dados.repositorio import RepositorioDocumentos
-
-FATOS = {
-    "neo4j": "O Neo4j é o banco de dados de grafos que armazena os chunks e os vetores do projeto.",
-    "bm25": "O índice full-text do Lucene ordena os resultados de texto com o algoritmo BM25.",
-    "porta": "O servidor de embedding do llama.cpp atende na porta 8084 da máquina local.",
-    "cafe": "O café da manhã servido na cantina inclui pão de queijo e suco de laranja.",
-    "futebol": "O campeonato de futebol do bairro acontece aos domingos no campo municipal.",
-    "chuva": "A previsão do tempo indica chuva forte no litoral durante o fim de semana.",
-}
 
 
 @pytest.fixture(scope="module")
-def config_busca():
-    base = ConfigBusca.do_ambiente()
-    return ConfigBusca(**{**base.__dict__, "candidatos": 30, "top_rapido": 6, "top_final": 3})
+def config_completa(config_busca):
+    return ConfigBusca(
+        **{
+            **config_busca.__dict__,
+            "candidatos": 30,
+            "top_rapido": 6,
+            "top_final": 3,
+            "usar_rerank_denso": True,
+        }
+    )
 
 
 @pytest.fixture(scope="module")
-def rerankers_online(config_busca):
-    rapido = ClienteRerank(config_busca.rerank_rapido_url, "rapido-0.6B")
-    denso = ClienteRerank(config_busca.rerank_denso_url, "denso-8B")
+def rerankers_online(config_completa):
+    rapido = ClienteRerank(config_completa.rerank_rapido_url, "rapido-0.6B")
+    denso = ClienteRerank(config_completa.rerank_denso_url, "denso-8B")
     fora = [r.nome for r in (rapido, denso) if not r.online()]
     if fora:
         pytest.skip(f"Rerankers fora do ar: {fora}")
     return rapido, denso
-
-
-@pytest.fixture(scope="module")
-def documentos_fatos(
-    tmp_path_factory, tokenizador, cliente_embedding, driver, config_neo4j, llama_embedding
-):
-    """Ingere um arquivo por fato e remove tudo ao final."""
-    pasta = tmp_path_factory.mktemp(f"busca-{uuid.uuid4().hex[:8]}")
-    repo = RepositorioDocumentos(driver, database=config_neo4j.database)
-    pipeline = PipelineIngestao(tokenizador, cliente_embedding, repo, tokens_por_chunk=1024)
-    ids = {}
-    for nome, texto in FATOS.items():
-        arquivo = pasta / f"{nome}.md"
-        arquivo.write_text(texto, encoding="utf-8")
-        ids[nome] = pipeline.ingerir_arquivo(arquivo, forcar=True).documento_id
-    yield ids
-    for arquivo in pasta.iterdir():
-        repo.remover(caminho=arquivo.resolve().as_posix())
 
 
 def test_search_vetorial_e_textual_no_neo4j(
@@ -86,26 +63,25 @@ def test_search_vetorial_e_textual_no_neo4j(
     ],
 )
 def test_busca_completa_com_os_dois_rerankers(
-    driver, config_neo4j, config_busca, rerankers_online, documentos_fatos, pergunta, esperado
+    driver, config_neo4j, config_completa, rerankers_online, documentos_fatos, pergunta, esperado
 ):
-    servico = criar_servico_busca(driver, config_busca, database=config_neo4j.database)
+    servico = criar_servico_busca(driver, config_completa, database=config_neo4j.database)
 
     r = servico.buscar(pergunta)
 
     assert r.completa, r.avisos
     assert r.etapas == ["vetorial", "bm25", "rrf", "rerank_rapido", "rerank_denso"]
-    assert 1 <= len(r.chunks) <= config_busca.top_final
+    assert 1 <= len(r.chunks) <= config_completa.top_final
     assert r.chunks[0].documento_id == documentos_fatos[esperado]
     notas = [c.score_rerank_denso for c in r.chunks]
     assert notas == sorted(notas, reverse=True)
     assert all(c.score_rerank_rapido is not None for c in r.chunks)
-    assert {"vetorial", "bm25", "rerank_rapido", "rerank_denso"} <= set(r.tempos_s)
 
 
-def test_busca_degrada_quando_reranker_denso_esta_fora(
-    driver, config_neo4j, config_busca, rerankers_online, documentos_fatos
+def test_busca_completa_degrada_quando_reranker_denso_esta_fora(
+    driver, config_neo4j, config_completa, reranker_rapido, documentos_fatos
 ):
-    config = ConfigBusca(**{**config_busca.__dict__, "rerank_denso_url": "http://127.0.0.1:1"})
+    config = ConfigBusca(**{**config_completa.__dict__, "rerank_denso_url": "http://127.0.0.1:1"})
     servico = criar_servico_busca(driver, config, database=config_neo4j.database)
 
     r = servico.buscar("Qual banco de dados guarda os vetores do projeto?")

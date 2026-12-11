@@ -1,2 +1,2 @@
-﻿# Hackathon-Softplan
+# Hackathon-Softplan
 

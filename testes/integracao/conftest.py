@@ -10,15 +10,22 @@ remove ao final. Documentos reais do banco nao sao tocados.
 """
 
 import logging
+import uuid
 
 import httpx
 import pytest
 
+from backend.busca.config import ConfigBusca
+from backend.busca.rerank import ClienteRerank
+from backend.chatbot.config import ConfigChat
+from backend.chatbot.ollama import ClienteOllama
 from backend.ingestao.config import ConfigIngestao
 from backend.ingestao.embeddings import ClienteEmbedding
+from backend.ingestao.pipeline import PipelineIngestao
 from backend.ingestao.tokenizador import TokenizadorLlama
 from dados.conexao import ConfigNeo4j, criar_driver, verificar_conexao
 from dados.esquema import criar_esquema
+from dados.repositorio import RepositorioDocumentos
 
 logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
@@ -64,6 +71,80 @@ def llama_embedding(config_ingestao):
             f"llama-server de embedding indisponivel em {config_ingestao.embedding_url}: {erro}"
         )
     return config_ingestao.embedding_url
+
+
+FATOS = {
+    "neo4j": "O Neo4j é o banco de dados de grafos que armazena os chunks e os vetores do projeto.",
+    "bm25": "O índice full-text do Lucene ordena os resultados de texto com o algoritmo BM25.",
+    "porta": "O servidor de embedding do llama.cpp atende na porta 8084 da máquina local.",
+    "cafe": "O café da manhã servido na cantina inclui pão de queijo e suco de laranja.",
+    "futebol": "O campeonato de futebol do bairro acontece aos domingos no campo municipal.",
+    "chuva": "A previsão do tempo indica chuva forte no litoral durante o fim de semana.",
+}
+"""Documentos curtos de teste: um assunto por arquivo, para saber qual deve vencer a busca."""
+
+
+@pytest.fixture(scope="session")
+def fatos():
+    """Textos dos documentos de teste, ``{nome: texto}``."""
+    return dict(FATOS)
+
+
+@pytest.fixture(scope="session")
+def documentos_fatos(
+    tmp_path_factory, tokenizador, cliente_embedding, driver, config_neo4j, config_ingestao
+):
+    """Ingere um arquivo por fato (``<nome>.md``) e remove tudo ao final da sessao.
+
+    Devolve ``{nome: documento_id}``.
+    """
+    pasta = tmp_path_factory.mktemp(f"fatos-{uuid.uuid4().hex[:8]}")
+    repo = RepositorioDocumentos(driver, database=config_neo4j.database)
+    pipeline = PipelineIngestao(
+        tokenizador, cliente_embedding, repo, config_ingestao.tokens_por_chunk
+    )
+    ids = {}
+    for nome, texto in FATOS.items():
+        arquivo = pasta / f"{nome}.md"
+        arquivo.write_text(texto, encoding="utf-8")
+        ids[nome] = pipeline.ingerir_arquivo(arquivo, forcar=True).documento_id
+    yield ids
+    for arquivo in pasta.iterdir():
+        repo.remover(caminho=arquivo.resolve().as_posix())
+
+
+@pytest.fixture(scope="session")
+def config_busca():
+    """Configuracao de busca do ``.env``."""
+    return ConfigBusca.do_ambiente()
+
+
+@pytest.fixture(scope="session")
+def reranker_rapido(config_busca):
+    """Cliente do reranker 0.6B; pula se ele estiver fora do ar."""
+    cliente = ClienteRerank(config_busca.rerank_rapido_url, "rapido-0.6B")
+    if not cliente.online():
+        pytest.skip(f"Reranker 0.6B fora do ar em {config_busca.rerank_rapido_url}")
+    return cliente
+
+
+@pytest.fixture(scope="session")
+def config_chat():
+    """Configuracao do chat do ``.env``."""
+    return ConfigChat.do_ambiente()
+
+
+@pytest.fixture(scope="session")
+def ollama(config_chat):
+    """Cliente do Ollama; pula se ele estiver fora do ar ou sem o modelo de chat."""
+    cliente = ClienteOllama(
+        config_chat.ollama_url, config_chat.modelo, timeout_s=config_chat.timeout_s
+    )
+    if not cliente.online():
+        pytest.skip(f"Ollama fora do ar em {config_chat.ollama_url}")
+    if config_chat.modelo not in cliente.modelos():
+        pytest.skip(f"Modelo {config_chat.modelo} nao instalado no Ollama")
+    return cliente
 
 
 @pytest.fixture(scope="session")

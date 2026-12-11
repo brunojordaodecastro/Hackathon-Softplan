@@ -30,11 +30,21 @@ class Memory:
         )
 
     def close(self) -> None:
-        """Feche a conexao com o Neo4j."""
+        """Feche a conexao com o Neo4j.
+
+        Returns
+        -------
+        None
+        """
         self.driver.close()
 
     def setup(self) -> None:
-        """Cria constraint e indices (idempotente)."""
+        """Cria constraint e indices (idempotente).
+
+        Returns
+        -------
+        None
+        """
         with self.driver.session() as s:
             s.run("CREATE CONSTRAINT memory_id IF NOT EXISTS FOR (m:Memory) REQUIRE m.id IS UNIQUE")
             s.run(
@@ -164,6 +174,11 @@ class Memory:
         return sorted(fused.values(), key=lambda x: x["rrf"], reverse=True)[:k]
 
     def clear(self) -> None:
-        """Apague todas as memorias."""
+        """Apague todas as memorias.
+
+        Returns
+        -------
+        None
+        """
         with self.driver.session() as s:
             s.run("MATCH (m:Memory) DETACH DELETE m").consume()

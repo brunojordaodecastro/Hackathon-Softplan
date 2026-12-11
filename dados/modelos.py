@@ -87,3 +87,31 @@ class ChunkEncontrado:
     texto: str = field(repr=False)
     n_tokens: int
     score: float
+
+
+@dataclass(frozen=True)
+class DocumentoArmazenado:
+    """Metadados de um documento ja gravado no Neo4j (sem o texto).
+
+    Attributes
+    ----------
+    id : str
+        SHA-256 do conteudo.
+    caminho : str
+        Caminho absoluto do arquivo de origem, no formato POSIX.
+    nome : str
+        Nome do arquivo.
+    n_chunks : int
+        Quantidade de chunks gravados.
+    n_caracteres : int
+        Tamanho do texto extraido, em caracteres.
+    ingerido_em : str or None
+        Data e hora da ingestao em ISO 8601.
+    """
+
+    id: str
+    caminho: str
+    nome: str
+    n_chunks: int
+    n_caracteres: int
+    ingerido_em: str | None

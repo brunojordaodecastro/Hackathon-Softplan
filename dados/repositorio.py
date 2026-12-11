@@ -6,7 +6,35 @@ from collections.abc import Iterator, Sequence
 
 from neo4j import Driver, ManagedTransaction
 
-from dados.modelos import Chunk, Documento
+from dados.modelos import Chunk, Documento, DocumentoArmazenado
+
+_RETORNO_DOCUMENTO = (
+    "RETURN d.id AS id, d.caminho AS caminho, d.nome AS nome, d.n_chunks AS n_chunks, "
+    "d.n_caracteres AS n_caracteres, toString(d.ingerido_em) AS ingerido_em"
+)
+
+
+def _para_armazenado(registro: object) -> DocumentoArmazenado:
+    """Converta uma linha de ``_RETORNO_DOCUMENTO`` em :class:`DocumentoArmazenado`.
+
+    Parameters
+    ----------
+    registro : neo4j.Record
+        Linha com as colunas de ``_RETORNO_DOCUMENTO``.
+
+    Returns
+    -------
+    DocumentoArmazenado
+        Metadados do documento.
+    """
+    return DocumentoArmazenado(
+        id=registro["id"],
+        caminho=registro["caminho"],
+        nome=registro["nome"],
+        n_chunks=int(registro["n_chunks"] or 0),
+        n_caracteres=int(registro["n_caracteres"] or 0),
+        ingerido_em=registro["ingerido_em"],
+    )
 
 
 class RepositorioDocumentos:
@@ -131,6 +159,40 @@ class RepositorioDocumentos:
             database_=self._database,
         ).records
         return int(registros[0]["n"])
+
+    def listar(self) -> list[DocumentoArmazenado]:
+        """Lista todos os documentos gravados.
+
+        Returns
+        -------
+        list of DocumentoArmazenado
+            Documentos do mais recente para o mais antigo.
+        """
+        registros = self._driver.execute_query(
+            "MATCH (d:Documento) " + _RETORNO_DOCUMENTO + " ORDER BY d.ingerido_em DESC, d.nome",
+            database_=self._database,
+        ).records
+        return [_para_armazenado(r) for r in registros]
+
+    def obter(self, documento_id: str) -> DocumentoArmazenado | None:
+        """Busca um documento pelo ``id``.
+
+        Parameters
+        ----------
+        documento_id : str
+            ``id`` do documento.
+
+        Returns
+        -------
+        DocumentoArmazenado or None
+            O documento, ou ``None`` se nao existir.
+        """
+        registros = self._driver.execute_query(
+            "MATCH (d:Documento {id: $id}) " + _RETORNO_DOCUMENTO,
+            parameters_={"id": documento_id},
+            database_=self._database,
+        ).records
+        return _para_armazenado(registros[0]) if registros else None
 
     @staticmethod
     def _remover_tx(tx: ManagedTransaction, documento_id: str | None, caminho: str | None) -> int:
