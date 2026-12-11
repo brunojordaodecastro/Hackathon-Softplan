@@ -7,6 +7,10 @@ $ProgressPreference = 'SilentlyContinue'
 $Dep  = $PSScriptRoot
 $Root = Split-Path $Dep -Parent
 
+function Test-Exit($etapa) {
+    # Comandos nativos nao lancam excecao: confere o codigo de saida.
+    if ($LASTEXITCODE -ne 0) { throw "Falha na etapa '$etapa' (codigo $LASTEXITCODE)." }
+}
 function Get-Gh($repo, $pattern) {
     # Varre as releases mais recentes (a "latest" pode ser um nightly sem arquivos).
     $rels = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=10" -Headers @{ 'User-Agent' = 'install' }
@@ -25,13 +29,14 @@ if ($Only -contains 'uv') {
         $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
     }
     uv --version
+    Test-Exit 'uv'
 }
 
 if ($Only -contains 'venv') {
     Write-Host '== venv (uv sync)' -ForegroundColor Cyan
     # Cria o .venv e instala as dependencias do pyproject.toml (inclui o grupo dev).
     Push-Location $Root
-    try { uv sync } finally { Pop-Location }
+    try { uv sync; Test-Exit 'venv' } finally { Pop-Location }
 }
 
 if ($Only -contains 'llama') {
@@ -89,6 +94,6 @@ if ($Only -contains 'frontend') {
         $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
     }
     Push-Location (Join-Path $Root 'frontend')
-    try { npm install } finally { Pop-Location }
+    try { npm install; Test-Exit 'frontend' } finally { Pop-Location }
 }
 Write-Host 'Concluido.' -ForegroundColor Green

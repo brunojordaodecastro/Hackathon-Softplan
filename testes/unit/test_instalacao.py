@@ -183,15 +183,41 @@ def test_falha_com_erro_se_download_impossivel(copia):
 # ---------- instalacao real (internet) ----------
 
 
+def test_venv_falha_sem_pyproject(copia):
+    """Sem pyproject.toml o ``uv sync`` falha e o instalador deve propagar o erro."""
+    if shutil.which("uv") is None:
+        pytest.skip("uv indisponivel")
+    r = ps(["-File", str(copia / "install.ps1"), "-Only", "venv"], timeout=120)
+    assert r.returncode != 0
+    assert "Concluido" not in r.stdout
+
+
+def test_pyproject_tem_dependencias_e_lock():
+    texto = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    for item in ("httpx", "neo4j", "python-dotenv", "ruff", "pytest"):
+        assert item in texto
+    assert (RAIZ / "uv.lock").is_file()
+
+
 @pytest.mark.instalacao
 def test_venv_e_criado_e_funciona(copia):
-    (copia / "requirements.txt").write_text("httpx\n", encoding="utf-8")
+    if shutil.which("uv") is None:
+        pytest.skip("uv indisponivel")
+    raiz = copia.parent
+    (raiz / "pyproject.toml").write_text(
+        '[project]\nname = "t"\nversion = "0"\nrequires-python = ">=3.12"\n'
+        'dependencies = ["httpx"]\n[tool.uv]\npackage = false\n',
+        encoding="utf-8",
+    )
     r = ps(["-File", str(copia / "install.ps1"), "-Only", "venv"], timeout=600)
     assert r.returncode == 0, r.stdout + r.stderr
-    py = copia.parent / ".venv" / "Scripts" / "python.exe"
+    py = raiz / ".venv" / "Scripts" / "python.exe"
     assert py.is_file()
     out = subprocess.run(
-        [str(py), "-c", "import httpx; print(httpx.__version__)"], capture_output=True, text=True
+        [str(py), "-c", "import httpx; print(httpx.__version__)"],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert out.returncode == 0, out.stderr
     # segunda execucao (idempotente)
